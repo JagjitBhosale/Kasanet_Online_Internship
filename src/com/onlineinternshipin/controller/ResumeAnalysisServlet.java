@@ -1,6 +1,7 @@
 package com.onlineinternshipin.controller;
 
 import com.onlineinternshipin.dao.UserDAO;
+import com.onlineinternshipin.dao.ProjectDAO;
 import com.onlineinternshipin.model.*;
 import com.onlineinternshipin.utility.ResumeAnalysisService;
 import com.onlineinternshipin.utility.SessionUtil;
@@ -190,9 +191,19 @@ public class ResumeAnalysisServlet extends HttpServlet {
                     String projectUrl       = req.getParameter("projectUrl");
                     String githubUrl        = req.getParameter("githubUrl");
 
-                    analysisService.saveProject(userId, projectId, projectName, description,
+                    ProjectDAO.SaveResult result =
+                            analysisService.saveProjectResult(userId, projectId, projectName, description,
                             technologiesUsed, role, projectType, teamSize, startDate, endDate, projectUrl, githubUrl);
-                    resp.sendRedirect(req.getContextPath() + "/resume-analysis?tab=projects&success=1");
+                    if (result == ProjectDAO.SaveResult.ALREADY_EXISTS) {
+                        resp.sendRedirect(req.getContextPath()
+                                + "/resume-analysis?tab=projects&error=projectAlreadyExists");
+                    } else if (result == ProjectDAO.SaveResult.SAVED
+                            || result == ProjectDAO.SaveResult.UPDATED) {
+                        resp.sendRedirect(req.getContextPath() + "/resume-analysis?tab=projects&success=1");
+                    } else {
+                        resp.sendRedirect(req.getContextPath()
+                                + "/resume-analysis?tab=projects&error=projectSaveFailed");
+                    }
                     return;
                 }
                 case "delete_project": {

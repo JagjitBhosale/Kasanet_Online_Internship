@@ -33,6 +33,7 @@ public class ProjectServlet extends HttpServlet {
 
         String action = req.getParameter("action");
         if (action == null) action = "add";
+        String projectError = null;
 
         if ("delete".equalsIgnoreCase(action)) {
             String projIdStr = req.getParameter("projectId");
@@ -91,10 +92,15 @@ public class ProjectServlet extends HttpServlet {
                 if ("update".equalsIgnoreCase(action) && projIdParam != null && !projIdParam.isEmpty()) {
                     try {
                         p.setProjectId(Integer.parseInt(projIdParam));
-                        projectDAO.updateProject(p);
+                        if (!projectDAO.updateProject(p)) projectError = "projectSaveFailed";
                     } catch (NumberFormatException ignored) {}
                 } else {
-                    projectDAO.addProject(p);
+                    ProjectDAO.SaveResult result = projectDAO.createProjectIfNone(p);
+                    if (result == ProjectDAO.SaveResult.ALREADY_EXISTS) {
+                        projectError = "projectAlreadyExists";
+                    } else if (result != ProjectDAO.SaveResult.SAVED) {
+                        projectError = "projectSaveFailed";
+                    }
                 }
             }
         }
@@ -102,6 +108,12 @@ public class ProjectServlet extends HttpServlet {
         int completion = profileDAO.calculateProfileCompletion(userId);
         profileDAO.updateProfileCompletion(userId, completion);
 
-        resp.sendRedirect(req.getContextPath() + "/profile?tab=projects&success=1");
+        String target = req.getContextPath() + "/profile?tab=projects";
+        if (projectError != null) {
+            target += "&error=" + projectError;
+        } else {
+            target += "&success=1";
+        }
+        resp.sendRedirect(target);
     }
 }

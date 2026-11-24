@@ -1,8 +1,10 @@
 package com.onlineinternshipin.controller;
 
 import java.awt.Color;
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
@@ -16,6 +18,7 @@ import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import javax.servlet.ServletContext;
 import javax.servlet.ServletException;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
@@ -25,6 +28,9 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.graphics.image.JPEGFactory;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import javax.imageio.ImageIO;
 import org.apache.poi.xwpf.usermodel.ParagraphAlignment;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.apache.poi.xwpf.usermodel.XWPFFooter;
@@ -438,7 +444,7 @@ public class DashboardServlet extends HttpServlet {
         resp.setHeader("Content-Disposition", "attachment; filename=\"student-progress-report.pdf\"");
         resp.setHeader("Cache-Control", "no-store");
         try (PDDocument document = new PDDocument()) {
-            PdfReportPage reportPage = new PdfReportPage(document);
+            PdfReportPage reportPage = new PdfReportPage(document, getServletContext());
             for (Map.Entry<String, List<String[]>> section : groupReportRows(rows).entrySet()) {
                 if ("Student Profile".equals(section.getKey())) {
                     reportPage.drawPersonalInformation(section.getValue());
@@ -596,14 +602,31 @@ public class DashboardServlet extends HttpServlet {
         private static final float LINE_HEIGHT = 12;
 
         private final PDDocument document;
+        private final BufferedImage companyHeader;
+        private final BufferedImage companySignature;
+        private final BufferedImage companyStamp;
         private PDPageContentStream content;
         private PDPage page;
         private float y;
         private String currentSection = "";
 
-        private PdfReportPage(PDDocument document) throws IOException {
+        private PdfReportPage(PDDocument document, ServletContext context) throws IOException {
             this.document = document;
+            this.companyHeader = loadCompanyImage(context, "/WEB-INF/company-header.jpg");
+            this.companySignature = loadCompanyImage(context, "/WEB-INF/company-signature.jpg");
+            this.companyStamp = loadCompanyImage(context, "/WEB-INF/company-stamp.jpg");
             startPage(true);
+        }
+
+        private static BufferedImage loadCompanyImage(ServletContext context, String path) throws IOException {
+            if (context != null) {
+                try (InputStream input = context.getResourceAsStream(path)) {
+                    if (input != null) {
+                        return ImageIO.read(input);
+                    }
+                }
+            }
+            return null;
         }
 
         private void drawPersonalInformation(List<String[]> rows) throws IOException {
@@ -701,16 +724,24 @@ public class DashboardServlet extends HttpServlet {
             document.addPage(page);
             content = new PDPageContentStream(document, page);
             float width = page.getMediaBox().getWidth() - LEFT - RIGHT;
-            y = page.getMediaBox().getHeight() - 44;
+            float headerHeight = 0;
+            if (companyHeader != null) {
+                PDImageXObject header = JPEGFactory.createFromImage(document, companyHeader, 0.94f);
+                headerHeight = width * companyHeader.getHeight() / (float) companyHeader.getWidth();
+                content.drawImage(header, LEFT, page.getMediaBox().getHeight() - headerHeight - 18,
+                        width, headerHeight);
+            }
+
+            y = page.getMediaBox().getHeight() - headerHeight - 34;
             if (firstPage) {
-                content.setNonStrokingColor(new Color(26, 35, 126));
-                content.addRect(LEFT, y - 76, width, 76);
+                content.setNonStrokingColor(new Color(30, 58, 138));
+                content.addRect(LEFT, y - 46, width, 46);
                 content.fill();
-                drawText("STUDENT PROGRESS REPORT", LEFT + 14, y - 19,
+                drawText("STUDENT PROGRESS REPORT", LEFT + 14, y - 18,
                         PDType1Font.HELVETICA_BOLD, 10, 210, 220, 255);
                 drawText("STUDENT RECORD  |  GENERATED " + LocalDate.now(),
-                        LEFT + 14, y - 45, PDType1Font.HELVETICA, 8, 225, 232, 255);
-                y -= 96;
+                        LEFT + 14, y - 34, PDType1Font.HELVETICA, 8, 225, 232, 255);
+                y -= 64;
             } else {
                 drawText("STUDENT PROGRESS REPORT",
                         LEFT, y, PDType1Font.HELVETICA_BOLD, 9, 30, 58, 138);
@@ -721,6 +752,24 @@ public class DashboardServlet extends HttpServlet {
         private void close() throws IOException {
             if (content != null) {
                 content.close();
+                content = null;
+            }
+            if (page != null) {
+                try (PDPageContentStream signStream = new PDPageContentStream(document, page,
+                        PDPageContentStream.AppendMode.APPEND, true, true)) {
+                    float pageWidth = page.getMediaBox().getWidth();
+                    if (companySignature != null) {
+                        PDImageXObject signature = JPEGFactory.createFromImage(document, companySignature, 0.94f);
+                        float width = 120;
+                        float height = width * companySignature.getHeight() / (float) companySignature.getWidth();
+                        signStream.drawImage(signature, LEFT, 58, width, height);
+                    }
+                    if (companyStamp != null) {
+                        PDImageXObject stamp = JPEGFactory.createFromImage(document, companyStamp, 0.94f);
+                        float size = 72;
+                        signStream.drawImage(stamp, pageWidth - RIGHT - size, 58, size, size);
+                    }
+                }
             }
         }
     }

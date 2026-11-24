@@ -339,6 +339,7 @@
                     <p role="alert" style="color:#b91c1c;">
                         <c:choose>
                             <c:when test="${param.error eq 'invalid-project'}">Check required fields and make sure numeric values are valid and non-negative.</c:when>
+                            <c:when test="${param.error eq 'project-already-exists'}">You have already submitted a project. Only one project is allowed per student. Your existing project details cannot be replaced with a new submission.</c:when>
                             <c:when test="${param.error eq 'project-not-found'}">That project report could not be found.</c:when>
                             <c:otherwise>Unable to save this project report. Please try again.</c:otherwise>
                         </c:choose>
@@ -573,13 +574,11 @@
             <c:if test="${selectedSection eq 'report-details'}">
             <section class="panel">
                 <h2>Report</h2>
-                <p class="intro">Download a complete report of your profile and dashboard records, including global certifications and project reports in PDF, Word, or CSV.</p>
+                <p class="intro">Download a complete report of your profile and dashboard records, including global certifications and project reports in PDF.</p>
                 <div class="report-links">
                     <a class="button" href="${pageContext.request.contextPath}/dashboard?download=report&amp;format=pdf">Download PDF</a>
-                    <a class="button" href="${pageContext.request.contextPath}/dashboard?download=report&amp;format=word">Download Word</a>
-                    <a class="button" href="${pageContext.request.contextPath}/dashboard?download=report&amp;format=csv">Download CSV</a>
                 </div>
-                <p class="muted" style="margin-top: 14px;">Each format includes your profile details, project reports, global certifications, portfolio projects, and additional certifications as separate sections. PDF and Word use formatted tables; CSV opens in spreadsheet apps.</p>
+                <p class="muted" style="margin-top: 14px;">The PDF includes your profile details, project reports, global certifications, portfolio projects, and additional certifications as separate sections.</p>
             </section>
             </c:if>
         </main>
@@ -688,5 +687,10 @@
         activateTab(selectedIndex < 0 ? 0 : selectedIndex, false);
     });
 </script>
+<c:if test="${param.error eq 'project-already-exists'}">
+<script>
+    window.alert("Project Already Exists\n\nYou have already submitted a project. Only one project is allowed per student. Your existing project details cannot be replaced with a new submission.");
+</script>
+</c:if>
 </body>
 </html>

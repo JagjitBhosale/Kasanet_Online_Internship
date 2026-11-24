@@ -165,6 +165,16 @@ public class ResumeAnalysisService {
                                String technologiesUsed, String role, String projectType,
                                int teamSize, String startDateStr, String endDateStr,
                                String projectUrl, String githubUrl) throws IllegalArgumentException {
+        ProjectDAO.SaveResult result = saveProjectResult(userId, projectId, projectName, description,
+                technologiesUsed, role, projectType, teamSize, startDateStr, endDateStr, projectUrl, githubUrl);
+        return result == ProjectDAO.SaveResult.SAVED || result == ProjectDAO.SaveResult.UPDATED;
+    }
+
+    public ProjectDAO.SaveResult saveProjectResult(int userId, int projectId, String projectName, String description,
+                                                    String technologiesUsed, String role, String projectType,
+                                                    int teamSize, String startDateStr, String endDateStr,
+                                                    String projectUrl, String githubUrl)
+            throws IllegalArgumentException {
         if (userId <= 0) {
             throw new IllegalArgumentException("Invalid user session.");
         }
@@ -195,18 +205,18 @@ public class ResumeAnalysisService {
         p.setProjectUrl(projectUrl != null ? projectUrl.trim() : null);
         p.setGithubUrl(githubUrl != null ? githubUrl.trim() : null);
 
-        boolean success;
+        ProjectDAO.SaveResult result;
         if (projectId > 0) {
             p.setProjectId(projectId);
-            success = projectDAO.updateProject(p);
+            result = projectDAO.updateProject(p) ? ProjectDAO.SaveResult.UPDATED : ProjectDAO.SaveResult.FAILED;
         } else {
-            success = projectDAO.addProject(p);
+            result = projectDAO.createProjectIfNone(p);
         }
 
-        if (success) {
+        if (result == ProjectDAO.SaveResult.SAVED || result == ProjectDAO.SaveResult.UPDATED) {
             syncProfileCompletion(userId);
         }
-        return success;
+        return result;
     }
 
     public boolean deleteProject(int projectId, int userId) {

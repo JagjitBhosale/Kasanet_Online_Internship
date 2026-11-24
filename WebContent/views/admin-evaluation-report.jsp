@@ -56,29 +56,149 @@
             .card { padding: 16px; }
             .topbar { align-items: flex-start; flex-direction: column; }
         }
+
+        /* Match the shared admin layout only on this page. */
+        :root {
+            --sidebar-bg: #263238;
+            --sidebar-header: #c62828;
+            --sidebar-text: #cfd8dc;
+            --border-color: #e2e8f0;
+        }
+        .sidebar {
+            width: 260px;
+            min-height: 100vh;
+            background-color: var(--sidebar-bg);
+            color: var(--sidebar-text);
+            z-index: 100;
+            box-shadow: 2px 0 10px rgba(0, 0, 0, 0.15);
+        }
+        .sidebar-header {
+            min-height: 72px;
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background-color: var(--sidebar-header);
+            color: #fff;
+        }
+        .sidebar-header img {
+            height: 38px;
+            width: auto;
+            max-width: 44px;
+            border-radius: 6px;
+            background: #fff;
+            padding: 3px;
+            object-fit: contain;
+        }
+        .sidebar-header-text h2 { margin: 0; font-size: 1.05rem; line-height: 1.2; }
+        .sidebar-header-text span { display: block; font-size: .75rem; opacity: .85; text-transform: uppercase; letter-spacing: .5px; }
+        .sidebar-menu { list-style: none; margin: 0; padding: 14px 0; }
+        .sidebar-menu-item { margin-bottom: 2px; }
+        .sidebar-link {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 13px 22px;
+            color: var(--sidebar-text);
+            text-decoration: none;
+            font-size: .92rem;
+            font-weight: 500;
+            border-left: 4px solid transparent;
+        }
+        .sidebar-link:hover { color: #fff; background: rgba(255,255,255,.06); }
+        .sidebar-link.active { color: #fff; background: rgba(0,0,0,.28); border-left-color: #ef4444; font-weight: 600; }
+        .sidebar-link-icon { width: 22px; text-align: center; font-size: 1.15rem; }
+        .main-wrapper {
+            flex: 1;
+            margin-left: 260px;
+            min-width: 0;
+            min-height: 100vh;
+        }
+        body { display: flex; }
+        .topbar {
+            height: 56px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 24px;
+            background: #fff;
+            border-bottom: 1px solid var(--border-color);
+            box-shadow: 0 1px 3px rgba(0,0,0,.06);
+            position: sticky;
+            top: 0;
+            z-index: 90;
+        }
+        .topbar-left { display: flex; align-items: center; font-size: .95rem; font-weight: 600; color: #1e293b; }
+        .btn-toggle-sidebar {
+            display: none;
+            margin-right: 10px;
+            padding: 6px 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            background: #fff;
+            color: #1e293b;
+            cursor: pointer;
+        }
+        .topbar-right { display: flex; align-items: center; gap: 16px; }
+        .user-pill { display: flex; align-items: center; gap: 8px; font-size: .88rem; font-weight: 600; color: #1e293b; white-space: nowrap; }
+        .user-avatar { width: 32px; height: 32px; border-radius: 50%; background: #e2e8f0; display: grid; place-items: center; color: #475569; }
+        .topbar .nav-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 6px 14px; border-radius: 6px; font-size: .84rem; line-height: 1; font-weight: 600; text-decoration: none; }
+        .topbar .nav-btn-outline { color: #1976d2; border: 1px solid #bfdbfe; background: #eff6ff; }
+        .topbar .nav-btn-outline:hover { background: #dbeafe; }
+        .topbar .nav-btn-danger { color: #ffffff; border: 0; background: #d32f2f; }
+        .topbar .nav-btn-danger:hover { background: #c62828; }
+        .topbar .nav-btn-outline { min-width: 96px; }
+        .topbar .nav-btn-danger { min-width: 98px; }
+        .page-content { padding: 24px 28px; }
+        .page-content h1 { font-size: 1.55rem; }
+        .card { border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+        @media (max-width: 992px) {
+            .sidebar { position: fixed; transform: translateX(-260px); }
+            .sidebar.mobile-open { transform: translateX(0); }
+            .main-wrapper { margin-left: 0; }
+            .btn-toggle-sidebar { display: inline-flex; }
+            .topbar-left { display: flex; align-items: center; }
+        }
+        @media (max-width: 620px) {
+            .topbar { height: auto; min-height: 56px; padding: 10px 12px; flex-direction: row; align-items: center; }
+            .topbar-right { flex-wrap: wrap; gap: 8px; }
+            .page-content { padding: 18px 12px; }
+        }
     </style>
 </head>
 <body>
     <aside class="sidebar">
-        <div class="brand">My Internship <span>Technologies</span></div>
-        <ul class="menu">
-            <li><a href="${pageContext.request.contextPath}/admin">🎓 Student Details</a></li>
-            <li><a href="${pageContext.request.contextPath}/admin/assignments">📝 Assignment Management</a></li>
-            <li><a href="${pageContext.request.contextPath}/admin/courses">🎥 Courses &amp; Lectures</a></li>
-            <li><a class="active" href="${pageContext.request.contextPath}/admin/evaluation-report">📋 Internship Evaluation Report</a></li>
-            <li><a href="${pageContext.request.contextPath}/admin?tab=offer-letter">📄 Certification</a></li>
+        <div class="sidebar-header">
+            <img src="${pageContext.request.contextPath}/assets/images/logo.png" alt="My Internship Technologies Logo">
+            <div class="sidebar-header-text">
+                <h2>My Internship</h2>
+                <span>Technologies</span>
+            </div>
+        </div>
+        <ul class="sidebar-menu">
+            <li class="sidebar-menu-item"><a class="sidebar-link" href="${pageContext.request.contextPath}/admin"><span class="sidebar-link-icon">🎓</span> Student Details</a></li>
+            <li class="sidebar-menu-item"><a class="sidebar-link" href="${pageContext.request.contextPath}/admin/assignments"><span class="sidebar-link-icon">📝</span> Assignment Management</a></li>
+            <li class="sidebar-menu-item"><a class="sidebar-link" href="${pageContext.request.contextPath}/admin/courses"><span class="sidebar-link-icon">🎥</span> Courses &amp; Lectures</a></li>
+            <li class="sidebar-menu-item"><a class="sidebar-link active" href="${pageContext.request.contextPath}/admin/evaluation-report"><span class="sidebar-link-icon">📋</span> Internship Evaluation Report</a></li>
+            <li class="sidebar-menu-item"><a class="sidebar-link" href="${pageContext.request.contextPath}/admin?tab=offer-letter"><span class="sidebar-link-icon">📄</span> Certification</a></li>
         </ul>
     </aside>
-    <div class="main">
+    <div class="main-wrapper">
         <header class="topbar">
-            <strong>Online Internship Administration / Internship Evaluation Report</strong>
-            <span>
-                <c:out value="${not empty sessionScope.userName ? sessionScope.userName : 'Admin'}"/>
-                &nbsp;|&nbsp; <a href="${pageContext.request.contextPath}/" target="_blank">Public Site</a>
-                &nbsp;|&nbsp; <a href="${pageContext.request.contextPath}/logout">Logout</a>
-            </span>
+            <div class="topbar-left">
+                <button type="button" class="btn-toggle-sidebar" onclick="toggleSidebar()" title="Toggle Sidebar">☰</button>
+                <span>Online Internship Administration / Internship Evaluation Report</span>
+            </div>
+            <div class="topbar-right">
+                <div class="user-pill">
+                    <div class="user-avatar">${not empty sessionScope.userName ? sessionScope.userName.substring(0,1).toUpperCase() : 'A'}</div>
+                    <span><c:out value="${not empty sessionScope.userName ? sessionScope.userName : 'Admin'}"/></span>
+                </div>
+                <a class="nav-btn nav-btn-outline" href="${pageContext.request.contextPath}/" target="_blank">Public Site</a>
+                <a class="nav-btn nav-btn-danger" href="${pageContext.request.contextPath}/logout">Logout</a>
+            </div>
         </header>
-        <main class="page">
+        <main class="page page-content">
             <h1>Internship Evaluation Report</h1>
             <p class="intro">Enter the evaluation details to generate a three-page PDF matching the uploaded report.</p>
             <form method="post" action="${pageContext.request.contextPath}/admin/evaluation-report" target="_blank" accept-charset="UTF-8">
@@ -168,5 +288,10 @@
             </form>
         </main>
     </div>
+    <script>
+        function toggleSidebar() {
+            document.querySelector('.sidebar').classList.toggle('mobile-open');
+        }
+    </script>
 </body>
 </html>

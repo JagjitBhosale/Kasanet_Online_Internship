@@ -1085,8 +1085,19 @@
                         <c:if test="${not empty param.error}">
                             <div class="alert-error" role="alert">
                                 <span>&#9888;</span>
-                                <div>${param.error}</div>
+                                <div>
+                                    <c:choose>
+                                        <c:when test="${param.error eq 'projectAlreadyExists'}">You have already submitted a project. Only one project is allowed per student. Your existing project details cannot be replaced with a new submission.</c:when>
+                                        <c:when test="${param.error eq 'projectSaveFailed'}">The project could not be saved. Please try again.</c:when>
+                                        <c:otherwise><c:out value="${param.error}"/></c:otherwise>
+                                    </c:choose>
+                                </div>
                             </div>
+                        </c:if>
+                        <c:if test="${param.error eq 'projectAlreadyExists'}">
+                            <script>
+                                window.alert("Project Already Exists\n\nYou have already submitted a project. Only one project is allowed per student. Your existing project details cannot be replaced with a new submission.");
+                            </script>
                         </c:if>
 
                         <!-- Summary & Readiness Bar -->

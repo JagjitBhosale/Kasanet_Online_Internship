@@ -33,6 +33,10 @@ public class PlatformProjectReportServlet extends HttpServlet {
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         if (!SessionUtil.requireLogin(request, response)) return;
+        if (!SessionUtil.isStudent(request)) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
 
         Integer userId = SessionUtil.getUserId(request);
         if (userId == null) {
@@ -49,8 +53,14 @@ public class PlatformProjectReportServlet extends HttpServlet {
                         deleted ? null : "project-not-found");
                 return;
             }
-            boolean saved = reportDAO.add(parseReport(request, userId));
-            redirect(request, response, saved ? "project-saved" : null, saved ? null : "save-failed");
+            PlatformProjectReportDAO.SaveResult result = reportDAO.add(parseReport(request, userId));
+            if (result == PlatformProjectReportDAO.SaveResult.ALREADY_EXISTS) {
+                redirect(request, response, null, "project-already-exists");
+            } else if (result == PlatformProjectReportDAO.SaveResult.STUDENT_NOT_FOUND) {
+                redirect(request, response, null, "project-not-found");
+            } else {
+                redirect(request, response, "project-saved", null);
+            }
         } catch (IllegalArgumentException e) {
             redirect(request, response, null, "invalid-project");
         } catch (SQLException e) {

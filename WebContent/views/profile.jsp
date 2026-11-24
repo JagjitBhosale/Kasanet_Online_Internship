@@ -1326,5 +1326,10 @@
             }
         }
     </script>
+    <c:if test="${param.error eq 'projectAlreadyExists'}">
+        <script>
+            window.alert("Project Already Exists\n\nYou have already submitted a project. Only one project is allowed per student. Your existing project details cannot be replaced with a new submission.");
+        </script>
+    </c:if>
 </body>
 </html>
