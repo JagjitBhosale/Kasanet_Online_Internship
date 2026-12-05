@@ -337,6 +337,37 @@
         <url-pattern>/admin/courses</url-pattern>
     </servlet-mapping>
 
+    <!-- Online Test Series: Temporary Frontend Preview Routes
+         Backend team: replace <jsp-file> with <servlet-class> once TestSeriesServlet
+         and AdminTestSeriesServlet are implemented. -->
+    <servlet>
+        <servlet-name>TestSeriesView</servlet-name>
+        <jsp-file>/views/test-series.jsp</jsp-file>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>TestSeriesView</servlet-name>
+        <url-pattern>/test-series</url-pattern>
+        <url-pattern>/tests</url-pattern>
+    </servlet-mapping>
+
+    <servlet>
+        <servlet-name>AdminTestsView</servlet-name>
+        <jsp-file>/views/admin-tests.jsp</jsp-file>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>AdminTestsView</servlet-name>
+        <url-pattern>/admin/tests</url-pattern>
+    </servlet-mapping>
+
+    <servlet>
+        <servlet-name>AdminTestReportsView</servlet-name>
+        <jsp-file>/views/admin-test-reports.jsp</jsp-file>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>AdminTestReportsView</servlet-name>
+        <url-pattern>/admin/test-reports</url-pattern>
+    </servlet-mapping>
+
     <!-- Question Bank -->
     <servlet>
         <servlet-name>QuestionBankServlet</servlet-name>

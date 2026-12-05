@@ -65,6 +65,8 @@
             <li><a href="${pageContext.request.contextPath}/admin">🎓 Student Details</a></li>
             <li><a href="${pageContext.request.contextPath}/admin/assignments">📝 Assignment Management</a></li>
             <li><a href="${pageContext.request.contextPath}/admin/courses">🎥 Courses &amp; Lectures</a></li>
+            <li><a href="${pageContext.request.contextPath}/admin/tests">🧪 Test Series Management</a></li>
+            <li><a href="${pageContext.request.contextPath}/admin/test-reports">📊 Student Test Reports</a></li>
             <li><a class="active" href="${pageContext.request.contextPath}/admin/evaluation-report">📋 Internship Evaluation Report</a></li>
             <li><a href="${pageContext.request.contextPath}/admin?tab=offer-letter">📄 Certification</a></li>
         </ul>
