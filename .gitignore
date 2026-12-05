@@ -1,33 +1,50 @@
-# Eclipse & Java build output
+# ==============================================================================
+# Java / Eclipse Dynamic Web Project / Apache Tomcat (.gitignore)
+# ==============================================================================
+
+# Java & Eclipse compiled output (preserve WebContent/WEB-INF/lib/*.jar)
 build/
 target/
+WebContent/WEB-INF/classes/
+*.class
+*.war
+*.ear
+*.jasper
 
-# Environment variables and secrets
+# Eclipse workspace & local Tomcat server runtime
+.metadata/
+Servers/
+apache-tomcat-*/
+
+# Environment variables and local secrets (preserve .env.example)
 .env
 .env.*
 !.env.example
 *.local
 secrets.properties
 
-# Logs
+# Logs & JVM crash dumps
 *.log
+logs/
+hs_err_pid*.log
+replay_pid*.log
 
-# Uploaded files - keep private user uploads out of Git
+# Runtime user uploads & backups
 uploads/
-
-# Backups
 _backup_*/
 
-# Other IDEs & tooling
+# Local IDE settings & editor temp files (preserve Eclipse .project/.classpath/.settings)
 .idea/
-.vscode/
 *.iml
+.vscode/*
+!.vscode/extensions.json
+*.tmp
+*.bak
+*.swp
+*~
 
 # Operating system files
 .DS_Store
 Thumbs.db
-
-*.war
-WebContent/WEB-INF/classes/
-apache-tomcat-*/
+Desktop.ini
 
