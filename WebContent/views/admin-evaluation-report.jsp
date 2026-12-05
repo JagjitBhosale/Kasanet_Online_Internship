@@ -67,6 +67,7 @@
             <li><a href="${pageContext.request.contextPath}/admin/courses">🎥 Courses &amp; Lectures</a></li>
             <li><a class="active" href="${pageContext.request.contextPath}/admin/evaluation-report">📋 Internship Evaluation Report</a></li>
             <li><a href="${pageContext.request.contextPath}/admin?tab=offer-letter">📄 Certification</a></li>
+            <li><a href="${pageContext.request.contextPath}/admin/performance-certificate">🏅 Performance and Completion Certificate</a></li>
         </ul>
     </aside>
     <div class="main">

@@ -153,6 +153,11 @@
                 <span class="sidebar-link-content"><span class="sidebar-link-icon">📄</span><span>Certification</span></span>
             </a>
         </li>
+        <li class="sidebar-menu-item">
+            <a href="${pageContext.request.contextPath}/admin/performance-certificate" class="sidebar-link">
+                <span class="sidebar-link-content"><span class="sidebar-link-icon">🏅</span><span>Performance and Completion Certificate</span></span>
+            </a>
+        </li>
     </ul>
 </aside>
 <div class="main-wrapper" id="mainWrapper">

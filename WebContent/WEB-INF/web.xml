@@ -314,6 +314,15 @@
     </servlet-mapping>
 
     <servlet>
+        <servlet-name>AdminPerformanceCertificateServlet</servlet-name>
+        <servlet-class>com.onlineinternshipin.controller.AdminPerformanceCertificateServlet</servlet-class>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>AdminPerformanceCertificateServlet</servlet-name>
+        <url-pattern>/admin/performance-certificate</url-pattern>
+    </servlet-mapping>
+
+    <servlet>
         <servlet-name>AdminEvaluationReportServlet</servlet-name>
         <servlet-class>com.onlineinternshipin.controller.AdminEvaluationReportServlet</servlet-class>
     </servlet>
