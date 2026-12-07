@@ -468,6 +468,7 @@
             <a href="${pageContext.request.contextPath}/profile" class="btn-module">Complete Profile</a>
             <a href="${pageContext.request.contextPath}/courses" class="btn-module">View Courses</a>
             <a href="${pageContext.request.contextPath}/assignments" class="btn-module">View Assignments</a>
+            <a href="${pageContext.request.contextPath}/test-series" class="btn-module">Take Test Series</a>
             <a href="${pageContext.request.contextPath}/dashboard?section=report-details" class="btn-module">View Reports</a>
         </nav>
 
@@ -553,6 +554,19 @@
                     <div class="module-stats">Status: <strong>Under Active Setup</strong></div>
                 </div>
                 <a href="${pageContext.request.contextPath}/resume-analysis" class="btn-module">Open Resume Analysis &rarr;</a>
+            </div>
+
+            <!-- Section 6: Certification Test Series -->
+            <div class="module-card">
+                <div>
+                    <div class="module-card-header">
+                        <span class="module-badge">Section 6</span>
+                    </div>
+                    <h3 class="module-title">Certification Test Series</h3>
+                    <p class="module-desc">Attempt 40-question randomized mock certification exams for AZ-900, AI-901, PL-900, DP-900, and Cisco Cybersecurity.</p>
+                    <div class="module-stats">Format: <strong>40 MCQs &middot; Instant PASS / FAIL Result</strong></div>
+                </div>
+                <a href="${pageContext.request.contextPath}/test-series" class="btn-module" style="background:#1d4ed8;">Open Test Series &rarr;</a>
             </div>
 
         </div>

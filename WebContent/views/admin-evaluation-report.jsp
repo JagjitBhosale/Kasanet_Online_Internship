@@ -168,19 +168,13 @@
 </head>
 <body>
     <aside class="sidebar">
-        <div class="sidebar-header">
-            <img src="${pageContext.request.contextPath}/assets/images/logo.png" alt="My Internship Technologies Logo">
-            <div class="sidebar-header-text">
-                <h2>My Internship</h2>
-                <span>Technologies</span>
-            </div>
-        </div>
-        <ul class="sidebar-menu">
-            <li class="sidebar-menu-item"><a class="sidebar-link" href="${pageContext.request.contextPath}/admin"><span class="sidebar-link-icon">🎓</span> Student Details</a></li>
-            <li class="sidebar-menu-item"><a class="sidebar-link" href="${pageContext.request.contextPath}/admin/assignments"><span class="sidebar-link-icon">📝</span> Assignment Management</a></li>
-            <li class="sidebar-menu-item"><a class="sidebar-link" href="${pageContext.request.contextPath}/admin/courses"><span class="sidebar-link-icon">🎥</span> Courses &amp; Lectures</a></li>
-            <li class="sidebar-menu-item"><a class="sidebar-link active" href="${pageContext.request.contextPath}/admin/evaluation-report"><span class="sidebar-link-icon">📋</span> Internship Evaluation Report</a></li>
-            <li class="sidebar-menu-item"><a class="sidebar-link" href="${pageContext.request.contextPath}/admin?tab=offer-letter"><span class="sidebar-link-icon">📄</span> Certification</a></li>
+        <div class="brand">My Internship <span>Technologies</span></div>
+        <ul class="menu">
+            <li><a href="${pageContext.request.contextPath}/admin">🎓 Student Details</a></li>
+            <li><a href="${pageContext.request.contextPath}/admin/assignments">📝 Assignment Management</a></li>
+            <li><a href="${pageContext.request.contextPath}/admin/courses">🎥 Courses &amp; Lectures</a></li>
+            <li><a class="active" href="${pageContext.request.contextPath}/admin/evaluation-report">📋 Internship Evaluation Report</a></li>
+            <li><a href="${pageContext.request.contextPath}/admin?tab=offer-letter">📄 Certification</a></li>
         </ul>
     </aside>
     <div class="main-wrapper">

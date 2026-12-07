@@ -144,6 +144,16 @@
             </a>
         </li>
         <li class="sidebar-menu-item">
+            <a href="${pageContext.request.contextPath}/admin/tests" class="sidebar-link">
+                <span class="sidebar-link-content"><span class="sidebar-link-icon">🧪</span><span>Test Series Management</span></span>
+            </a>
+        </li>
+        <li class="sidebar-menu-item">
+            <a href="${pageContext.request.contextPath}/admin/test-reports" class="sidebar-link">
+                <span class="sidebar-link-content"><span class="sidebar-link-icon">📊</span><span>Student Test Reports</span></span>
+            </a>
+        </li>
+        <li class="sidebar-menu-item">
             <a href="${pageContext.request.contextPath}/admin/evaluation-report" class="sidebar-link">
                 <span class="sidebar-link-content"><span class="sidebar-link-icon">📋</span><span>Internship Evaluation Report</span></span>
             </a>
@@ -151,6 +161,11 @@
         <li class="sidebar-menu-item">
             <a href="${pageContext.request.contextPath}/admin?tab=offer-letter" class="sidebar-link">
                 <span class="sidebar-link-content"><span class="sidebar-link-icon">📄</span><span>Certification</span></span>
+            </a>
+        </li>
+        <li class="sidebar-menu-item">
+            <a href="${pageContext.request.contextPath}/admin/performance-certificate" class="sidebar-link">
+                <span class="sidebar-link-content"><span class="sidebar-link-icon">🏅</span><span>Performance and Completion Certificate</span></span>
             </a>
         </li>
     </ul>

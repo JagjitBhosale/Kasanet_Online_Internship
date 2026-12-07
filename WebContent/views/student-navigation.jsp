@@ -79,6 +79,11 @@
             Question Bank
         </a>
 
+        <a href="${pageContext.request.contextPath}/test-series"
+           class="student-portal-link${param.active eq 'test-series' ? ' active' : ''}">
+            Test Series
+        </a>
+
         <a href="${pageContext.request.contextPath}/resume-analysis"
            class="student-portal-link${param.active eq 'resume-analysis' ? ' active' : ''}">
             Resume Analysis
