@@ -26,7 +26,7 @@ public class DBConnection {
     private static final String DEFAULT_DB_URL = "jdbc:mysql://localhost:3306/onlineinternship"
             + "?useSSL=false&serverTimezone=Asia/Kolkata&allowPublicKeyRetrieval=true";
     private static final String DEFAULT_DB_USER = "root";
-    private static final String DEFAULT_DB_PASSWORD = "";
+    private static final String DEFAULT_DB_PASSWORD = "12345";
 
     /** Fully-qualified MySQL JDBC driver class name. */
     private static final String DRIVER_CLASS = "com.mysql.cj.jdbc.Driver";

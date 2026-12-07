@@ -53,6 +53,13 @@ public class PlatformProjectReportServlet extends HttpServlet {
                         deleted ? null : "project-not-found");
                 return;
             }
+            if ("update".equals(action)) {
+                int reportId = Integer.parseInt(required(request, "reportId"));
+                boolean updated = reportDAO.update(reportId, userId, parseReport(request, userId));
+                redirect(request, response, updated ? "project-updated" : null,
+                        updated ? null : "project-not-found");
+                return;
+            }
             PlatformProjectReportDAO.SaveResult result = reportDAO.add(parseReport(request, userId));
             if (result == PlatformProjectReportDAO.SaveResult.ALREADY_EXISTS) {
                 redirect(request, response, null, "project-already-exists");
@@ -64,7 +71,7 @@ public class PlatformProjectReportServlet extends HttpServlet {
         } catch (IllegalArgumentException e) {
             redirect(request, response, null, "invalid-project");
         } catch (SQLException e) {
-            throw new ServletException("Unable to save or delete project report.", e);
+            throw new ServletException("Unable to save, update, or delete project report.", e);
         }
     }
 

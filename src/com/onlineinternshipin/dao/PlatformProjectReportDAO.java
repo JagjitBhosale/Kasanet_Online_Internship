@@ -29,6 +29,13 @@ public class PlatformProjectReportDAO {
                     + "`req`, `ana`, `des`, `cod`, `test`, `cost`, `testType`, `testDur`, `no_issue`, "
                     + "`knowledge_req`, `knowledge_ana`, `knowledge_des`, `knowledge_cod`, "
                     + "`knowledge_test`, `knowledge_postimpl`";
+    private static final String UPDATE_REPORT_SQL =
+            "UPDATE `student` SET `Projectname` = ?, `projectdetails` = ?, `pdomain` = ?, "
+                    + "`technology` = ?, `application` = ?, `duration` = ?, `model` = ?, `req` = ?, "
+                    + "`ana` = ?, `des` = ?, `cod` = ?, `test` = ?, `cost` = ?, `testType` = ?, "
+                    + "`testDur` = ?, `no_issue` = ?, `knowledge_req` = ?, `knowledge_ana` = ?, "
+                    + "`knowledge_des` = ?, `knowledge_cod` = ?, `knowledge_test` = ?, "
+                    + "`knowledge_postimpl` = ? WHERE `id` = ?";
 
     public List<PlatformProjectReport> getByUserId(int userId) throws SQLException {
         List<PlatformProjectReport> reports = new ArrayList<>();
@@ -77,12 +84,6 @@ public class PlatformProjectReportDAO {
 
         String lockSql = "SELECT " + STUDENT_REPORT_COLUMNS
                 + " FROM `student` WHERE `id` = ? FOR UPDATE";
-        String sql = "UPDATE `student` SET `Projectname` = ?, `projectdetails` = ?, `pdomain` = ?, "
-                + "`technology` = ?, `application` = ?, `duration` = ?, `model` = ?, `req` = ?, "
-                + "`ana` = ?, `des` = ?, `cod` = ?, `test` = ?, `cost` = ?, `testType` = ?, "
-                + "`testDur` = ?, `no_issue` = ?, `knowledge_req` = ?, `knowledge_ana` = ?, "
-                + "`knowledge_des` = ?, `knowledge_cod` = ?, `knowledge_test` = ?, "
-                + "`knowledge_postimpl` = ? WHERE `id` = ?";
         try (Connection connection = DBConnection.getConnection()) {
             connection.setAutoCommit(false);
             try {
@@ -100,32 +101,8 @@ public class PlatformProjectReportDAO {
                     }
                 }
 
-                try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                    statement.setString(1, report.getProjectName());
-                    statement.setString(2, report.getScopeDetails());
-                    statement.setString(3, report.getProjectDomain());
-                    statement.setString(4, report.getProjectTechnology());
-                    statement.setString(5, report.getProjectApplication());
-                    statement.setString(6, report.getProjectDuration());
-                    statement.setString(7, report.getProjectModel());
-                    statement.setString(8, report.getRequirementGatheringTime());
-                    statement.setString(9, report.getProjectAnalysisTime());
-                    statement.setString(10, report.getProjectDesigningTime());
-                    statement.setString(11, report.getProjectCodingTime());
-                    statement.setString(12, report.getProjectTestingTime());
-                    statement.setString(13, report.getProjectCost() == null
-                            ? null : report.getProjectCost().toPlainString());
-                    statement.setString(14, report.getTestingType());
-                    statement.setString(15, report.getTestingDuration());
-                    statement.setString(16, String.valueOf(report.getIssuesFound()));
-                    statement.setString(17, report.getKnowledgeRequirement());
-                    statement.setString(18, report.getKnowledgeAnalysis());
-                    statement.setString(19, report.getKnowledgeDesigning());
-                    statement.setString(20, report.getKnowledgeCoding());
-                    statement.setString(21, report.getKnowledgeTesting());
-                    statement.setString(22, report.getKnowledgePostImplementation());
-                    statement.setInt(23, report.getUserId());
-
+                try (PreparedStatement statement = connection.prepareStatement(UPDATE_REPORT_SQL)) {
+                    bindReport(statement, report);
                     if (statement.executeUpdate() != 1) {
                         connection.rollback();
                         return SaveResult.STUDENT_NOT_FOUND;
@@ -138,6 +115,66 @@ public class PlatformProjectReportDAO {
                 throw exception;
             }
         }
+    }
+
+    public boolean update(int reportId, int userId, PlatformProjectReport report) throws SQLException {
+        if (report == null || reportId != userId || report.getUserId() != userId || userId <= 0) {
+            return false;
+        }
+
+        String lockSql = "SELECT " + STUDENT_REPORT_COLUMNS
+                + " FROM `student` WHERE `id` = ? FOR UPDATE";
+        try (Connection connection = DBConnection.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                try (PreparedStatement lockStatement = connection.prepareStatement(lockSql)) {
+                    lockStatement.setInt(1, userId);
+                    try (ResultSet result = lockStatement.executeQuery()) {
+                        if (!result.next() || !hasExistingProject(result)) {
+                            connection.rollback();
+                            return false;
+                        }
+                    }
+                }
+
+                try (PreparedStatement statement = connection.prepareStatement(UPDATE_REPORT_SQL)) {
+                    bindReport(statement, report);
+                    statement.executeUpdate();
+                }
+                connection.commit();
+                return true;
+            } catch (SQLException exception) {
+                rollback(connection, exception);
+                throw exception;
+            }
+        }
+    }
+
+    private void bindReport(PreparedStatement statement, PlatformProjectReport report) throws SQLException {
+        statement.setString(1, report.getProjectName());
+        statement.setString(2, report.getScopeDetails());
+        statement.setString(3, report.getProjectDomain());
+        statement.setString(4, report.getProjectTechnology());
+        statement.setString(5, report.getProjectApplication());
+        statement.setString(6, report.getProjectDuration());
+        statement.setString(7, report.getProjectModel());
+        statement.setString(8, report.getRequirementGatheringTime());
+        statement.setString(9, report.getProjectAnalysisTime());
+        statement.setString(10, report.getProjectDesigningTime());
+        statement.setString(11, report.getProjectCodingTime());
+        statement.setString(12, report.getProjectTestingTime());
+        statement.setString(13, report.getProjectCost() == null
+                ? null : report.getProjectCost().toPlainString());
+        statement.setString(14, report.getTestingType());
+        statement.setString(15, report.getTestingDuration());
+        statement.setString(16, String.valueOf(report.getIssuesFound()));
+        statement.setString(17, report.getKnowledgeRequirement());
+        statement.setString(18, report.getKnowledgeAnalysis());
+        statement.setString(19, report.getKnowledgeDesigning());
+        statement.setString(20, report.getKnowledgeCoding());
+        statement.setString(21, report.getKnowledgeTesting());
+        statement.setString(22, report.getKnowledgePostImplementation());
+        statement.setInt(23, report.getUserId());
     }
 
     public boolean delete(int reportId, int userId) throws SQLException {

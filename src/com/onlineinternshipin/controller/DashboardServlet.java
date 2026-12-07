@@ -578,13 +578,13 @@ public class DashboardServlet extends HttpServlet {
         for (PDPage page : document.getPages()) {
             try (PDPageContentStream footer = new PDPageContentStream(document, page,
                     PDPageContentStream.AppendMode.APPEND, true, true)) {
-                footer.setStrokingColor(new Color(220, 228, 240));
+                footer.setStrokingColor(new Color(232, 96, 28));
                 footer.moveTo(PdfReportPage.LEFT, PdfReportPage.BOTTOM - 10);
                 footer.lineTo(page.getMediaBox().getWidth() - PdfReportPage.RIGHT, PdfReportPage.BOTTOM - 10);
                 footer.stroke();
                 footer.beginText();
                 footer.setFont(PDType1Font.HELVETICA, 8);
-                footer.setNonStrokingColor(new Color(100, 116, 139));
+                footer.setNonStrokingColor(new Color(39, 47, 100));
                 footer.newLineAtOffset(PdfReportPage.LEFT, PdfReportPage.BOTTOM - 25);
                 footer.showText("My Internship Technologies  |  Student Progress Report");
                 footer.newLineAtOffset(page.getMediaBox().getWidth() - PdfReportPage.LEFT - 80, 0);
@@ -598,8 +598,12 @@ public class DashboardServlet extends HttpServlet {
         private static final float LEFT = 48;
         private static final float RIGHT = 48;
         private static final float BOTTOM = 48;
+        private static final float CONTENT_BOTTOM = 150;
         private static final float ITEM_WIDTH = 150;
         private static final float LINE_HEIGHT = 12;
+        private static final Color BRAND_PURPLE = new Color(39, 47, 100);
+        private static final Color BRAND_ORANGE = new Color(232, 96, 28);
+        private static final Color BRAND_PALE = new Color(255, 242, 232);
 
         private final PDDocument document;
         private final BufferedImage companyHeader;
@@ -643,10 +647,10 @@ public class DashboardServlet extends HttpServlet {
 
         private void drawSection(String section) throws IOException {
             currentSection = safeText(section);
-            if (y < BOTTOM + 38) {
+            if (y < CONTENT_BOTTOM + 64) {
                 startPage(false);
             }
-            content.setNonStrokingColor(new Color(30, 58, 138));
+            content.setNonStrokingColor(BRAND_PURPLE);
             content.addRect(LEFT, y - 26, page.getMediaBox().getWidth() - LEFT - RIGHT, 26);
             content.fill();
             drawText(currentSection, LEFT + 10, y - 17, PDType1Font.HELVETICA_BOLD, 11, 255, 255, 255);
@@ -654,16 +658,16 @@ public class DashboardServlet extends HttpServlet {
         }
 
         private void drawColumnHeadings() throws IOException {
-            if (y < BOTTOM + 30) {
+            if (y < CONTENT_BOTTOM + 30) {
                 startPage(false);
                 drawSection(currentSection);
             }
             float width = page.getMediaBox().getWidth() - LEFT - RIGHT;
-            content.setNonStrokingColor(new Color(226, 234, 248));
+            content.setNonStrokingColor(BRAND_PALE);
             content.addRect(LEFT, y - 24, width, 24);
             content.fill();
-            drawText("Record", LEFT + 8, y - 16, PDType1Font.HELVETICA_BOLD, 9, 30, 58, 138);
-            drawText("Details", LEFT + ITEM_WIDTH + 8, y - 16, PDType1Font.HELVETICA_BOLD, 9, 30, 58, 138);
+            drawText("Record", LEFT + 8, y - 16, PDType1Font.HELVETICA_BOLD, 9, 39, 47, 100);
+            drawText("Details", LEFT + ITEM_WIDTH + 8, y - 16, PDType1Font.HELVETICA_BOLD, 9, 39, 47, 100);
             y -= 24;
         }
 
@@ -673,7 +677,7 @@ public class DashboardServlet extends HttpServlet {
             int lineCount = Math.max(1, Math.max(itemLines.size(), detailLines.size()));
             int lineOffset = 0;
             while (lineOffset < lineCount) {
-                float available = y - BOTTOM - 10;
+                float available = y - CONTENT_BOTTOM - 10;
                 int linesOnPage = Math.min(lineCount - lineOffset, (int) (available / LINE_HEIGHT));
                 if (linesOnPage < 1) {
                     startPage(false);
@@ -684,10 +688,10 @@ public class DashboardServlet extends HttpServlet {
                 float rowHeight = linesOnPage * LINE_HEIGHT + 10;
                 float width = page.getMediaBox().getWidth() - LEFT - RIGHT;
                 content.setNonStrokingColor(rowIndex % 2 == 0
-                        ? new Color(248, 250, 253) : Color.WHITE);
+                        ? new Color(255, 250, 246) : Color.WHITE);
                 content.addRect(LEFT, y - rowHeight, width, rowHeight);
                 content.fill();
-                content.setStrokingColor(new Color(226, 234, 248));
+                content.setStrokingColor(new Color(245, 220, 201));
                 content.addRect(LEFT, y - rowHeight, width, rowHeight);
                 content.stroke();
                 drawLines(itemLines, lineOffset, linesOnPage, LEFT + 8, y - 15);
@@ -734,17 +738,20 @@ public class DashboardServlet extends HttpServlet {
 
             y = page.getMediaBox().getHeight() - headerHeight - 34;
             if (firstPage) {
-                content.setNonStrokingColor(new Color(30, 58, 138));
+                content.setNonStrokingColor(BRAND_PURPLE);
                 content.addRect(LEFT, y - 46, width, 46);
                 content.fill();
+                content.setNonStrokingColor(BRAND_ORANGE);
+                content.addRect(LEFT, y - 46, width, 3);
+                content.fill();
                 drawText("STUDENT PROGRESS REPORT", LEFT + 14, y - 18,
-                        PDType1Font.HELVETICA_BOLD, 10, 210, 220, 255);
+                        PDType1Font.HELVETICA_BOLD, 10, 255, 242, 232);
                 drawText("STUDENT RECORD  |  GENERATED " + LocalDate.now(),
-                        LEFT + 14, y - 34, PDType1Font.HELVETICA, 8, 225, 232, 255);
+                        LEFT + 14, y - 34, PDType1Font.HELVETICA, 8, 255, 242, 232);
                 y -= 64;
             } else {
                 drawText("STUDENT PROGRESS REPORT",
-                        LEFT, y, PDType1Font.HELVETICA_BOLD, 9, 30, 58, 138);
+                        LEFT, y, PDType1Font.HELVETICA_BOLD, 9, 39, 47, 100);
                 y -= 18;
             }
         }

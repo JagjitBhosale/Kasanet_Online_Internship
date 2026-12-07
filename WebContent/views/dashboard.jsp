@@ -103,6 +103,7 @@
         .skill-tag { display: inline-flex; width: fit-content; max-width: 100%; padding: 8px 12px; border: 1px solid #cbd8ed; border-radius: 8px; color: #26364f; background: #fff; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
         .button { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 10px 16px; border: 0; border-radius: 7px; color: #fff; background: #1d4ed8; font-weight: 700; text-decoration: none; cursor: pointer; }
         .button:hover { background: #1e40af; }
+        .button[hidden] { display: none; }
         .assignment-view-button { gap: 8px; margin-top: 8px; }
         .assignment-view-button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
         .button-secondary { margin-left: 8px; border: 1px solid #cbd5e1; color: #1e3a8a; background: #fff; }
@@ -334,19 +335,21 @@
                 <h2>Project</h2>
                 <p class="intro">Capture your project journey, from scope and planning through testing and the skills you gained.</p>
                 <c:if test="${param.success eq 'project-saved'}"><p role="status" class="empty">Project report saved successfully.</p></c:if>
+                <c:if test="${param.success eq 'project-updated'}"><p role="status" class="empty">Project report updated successfully.</p></c:if>
                 <c:if test="${param.success eq 'project-deleted'}"><p role="status" class="empty">Project report deleted.</p></c:if>
                 <c:if test="${not empty param.error}">
                     <p role="alert" style="color:#b91c1c;">
                         <c:choose>
                             <c:when test="${param.error eq 'invalid-project'}">Check required fields and make sure numeric values are valid and non-negative.</c:when>
-                            <c:when test="${param.error eq 'project-already-exists'}">You have already submitted a project. Only one project is allowed per student. Your existing project details cannot be replaced with a new submission.</c:when>
+                            <c:when test="${param.error eq 'project-already-exists'}">You have already submitted a project. Use Edit Project to change your saved details.</c:when>
                             <c:when test="${param.error eq 'project-not-found'}">That project report could not be found.</c:when>
                             <c:otherwise>Unable to save this project report. Please try again.</c:otherwise>
                         </c:choose>
                     </p>
                 </c:if>
-                <form action="${pageContext.request.contextPath}/platform-project-reports" method="post" class="project-report-form">
+                <form id="projectReportForm" action="${pageContext.request.contextPath}/platform-project-reports" method="post" class="project-report-form">
                     <input type="hidden" name="action" value="add">
+                    <input type="hidden" name="reportId" value="">
                     <div class="project-report-group">
                         <h3>Project Information</h3>
                         <div class="project-report-grid">
@@ -449,7 +452,10 @@
                             </label>
                         </div>
                     </div>
-                    <div><button class="button" type="submit">Save Project</button></div>
+                    <div>
+                        <button id="saveProjectButton" class="button" type="submit">Save Project</button>
+                        <button id="cancelProjectEdit" class="button button-secondary" type="button" hidden>Cancel Edit</button>
+                    </div>
                 </form>
             </section>
             <section class="panel">
@@ -461,6 +467,30 @@
                                 <article class="project-report-card">
                                     <h3><c:out value="${report.projectName}"/></h3>
                                     <p class="intro"><c:out value="${report.scopeDetails}"/></p>
+                                    <button class="button button-secondary" type="button" data-edit-project
+                                            data-report-id="<c:out value='${report.reportId}'/>"
+                                            data-project-name="<c:out value='${report.projectName}'/>"
+                                            data-scope-details="<c:out value='${report.scopeDetails}'/>"
+                                            data-project-domain="<c:out value='${report.projectDomain}'/>"
+                                            data-project-technology="<c:out value='${report.projectTechnology}'/>"
+                                            data-project-application="<c:out value='${report.projectApplication}'/>"
+                                            data-project-duration="<c:out value='${report.projectDuration}'/>"
+                                            data-project-model="<c:out value='${report.projectModel}'/>"
+                                            data-requirement-gathering-time="<c:out value='${report.requirementGatheringTime}'/>"
+                                            data-project-analysis-time="<c:out value='${report.projectAnalysisTime}'/>"
+                                            data-project-designing-time="<c:out value='${report.projectDesigningTime}'/>"
+                                            data-project-coding-time="<c:out value='${report.projectCodingTime}'/>"
+                                            data-project-testing-time="<c:out value='${report.projectTestingTime}'/>"
+                                            data-project-cost="<c:out value='${report.projectCost}'/>"
+                                            data-testing-type="<c:out value='${report.testingType}'/>"
+                                            data-testing-duration="<c:out value='${report.testingDuration}'/>"
+                                            data-issues-found="<c:out value='${report.issuesFound}'/>"
+                                            data-knowledge-requirement="<c:out value='${report.knowledgeRequirement}'/>"
+                                            data-knowledge-analysis="<c:out value='${report.knowledgeAnalysis}'/>"
+                                            data-knowledge-designing="<c:out value='${report.knowledgeDesigning}'/>"
+                                            data-knowledge-coding="<c:out value='${report.knowledgeCoding}'/>"
+                                            data-knowledge-testing="<c:out value='${report.knowledgeTesting}'/>"
+                                            data-knowledge-post-implementation="<c:out value='${report.knowledgePostImplementation}'/>">Edit Project</button>
                                     <details class="project-report-extra">
                                         <summary>View project details</summary>
                                         <div class="project-report-facts">
@@ -589,6 +619,11 @@
         var otherModelField = document.getElementById('otherProjectModelField');
         var testingSelect = document.getElementById('projectTestingTypeSelect');
         var otherTestingField = document.getElementById('otherTestingTypeField');
+        var projectForm = document.getElementById('projectReportForm');
+        var projectAction = projectForm && projectForm.elements.namedItem('action');
+        var projectId = projectForm && projectForm.elements.namedItem('reportId');
+        var saveProjectButton = document.getElementById('saveProjectButton');
+        var cancelProjectEdit = document.getElementById('cancelProjectEdit');
 
         function toggleOther(select, field) {
             if (!select || !field) return;
@@ -610,6 +645,81 @@
             });
             toggleOther(testingSelect, otherTestingField);
         }
+
+        if (!projectForm) return;
+
+        var editFields = [
+            ['projectName', 'projectName'],
+            ['scopeDetails', 'scopeDetails'],
+            ['projectDomain', 'projectDomain'],
+            ['projectTechnology', 'projectTechnology'],
+            ['projectApplication', 'projectApplication'],
+            ['projectDuration', 'projectDuration'],
+            ['requirementGatheringTime', 'requirementGatheringTime'],
+            ['projectAnalysisTime', 'projectAnalysisTime'],
+            ['projectDesigningTime', 'projectDesigningTime'],
+            ['projectCodingTime', 'projectCodingTime'],
+            ['projectTestingTime', 'projectTestingTime'],
+            ['projectCost', 'projectCost'],
+            ['testingDuration', 'testingDuration'],
+            ['issuesFound', 'issuesFound'],
+            ['knowledgeRequirement', 'knowledgeRequirement'],
+            ['knowledgeAnalysis', 'knowledgeAnalysis'],
+            ['knowledgeDesigning', 'knowledgeDesigning'],
+            ['knowledgeCoding', 'knowledgeCoding'],
+            ['knowledgeTesting', 'knowledgeTesting'],
+            ['knowledgePostImplementation', 'knowledgePostImplementation']
+        ];
+
+        function setProjectEditMode(editing) {
+            projectAction.value = editing ? 'update' : 'add';
+            saveProjectButton.textContent = editing ? 'Update Project' : 'Save Project';
+            cancelProjectEdit.hidden = !editing;
+        }
+
+        document.querySelectorAll('[data-edit-project]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                var data = button.dataset;
+                editFields.forEach(function (field) {
+                    projectForm.elements.namedItem(field[0]).value = data[field[1]] || '';
+                });
+                projectId.value = data.reportId || '';
+
+                var savedModel = data.projectModel || '';
+                var modelOptions = ['Waterfall', 'V-Model', 'Agile', 'Spiral'];
+                var otherModelInput = otherModelField.querySelector('input');
+                if (modelOptions.indexOf(savedModel) >= 0) {
+                    modelSelect.value = savedModel;
+                    otherModelInput.value = '';
+                } else {
+                    modelSelect.value = savedModel ? 'Other' : '';
+                    otherModelInput.value = savedModel;
+                }
+                toggleOther(modelSelect, otherModelField);
+
+                var savedTestingType = data.testingType || '';
+                var testingOptions = ['Unit Testing', 'Integration Testing', 'System Testing', 'Acceptance Testing'];
+                var otherTestingInput = otherTestingField.querySelector('input');
+                if (testingOptions.indexOf(savedTestingType) >= 0) {
+                    testingSelect.value = savedTestingType;
+                    otherTestingInput.value = '';
+                } else {
+                    testingSelect.value = savedTestingType ? 'Other' : '';
+                    otherTestingInput.value = savedTestingType;
+                }
+                toggleOther(testingSelect, otherTestingField);
+                setProjectEditMode(true);
+                projectForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        });
+
+        cancelProjectEdit.addEventListener('click', function () {
+            projectForm.reset();
+            projectId.value = '';
+            toggleOther(modelSelect, otherModelField);
+            toggleOther(testingSelect, otherTestingField);
+            setProjectEditMode(false);
+        });
     }());
 
     (function () {
