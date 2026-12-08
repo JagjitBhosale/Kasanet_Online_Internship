@@ -7,17 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Performance and Completion Certificate</title>
     <style>
-        * { box-sizing: border-box; }
-        body { margin: 0; background: #f8fafc; color: #1e293b; font: 14px/1.5 "Segoe UI", Arial, sans-serif; }
-        .sidebar { position: fixed; inset: 0 auto 0 0; width: 260px; background: #263238; color: #cfd8dc; }
-        .brand { display: flex; align-items: center; min-height: 72px; padding: 14px 20px; background: #c62828; color: #fff; font-weight: 700; }
-        .menu { list-style: none; margin: 0; padding: 14px 0; }
-        .menu a { display: block; padding: 13px 20px; color: inherit; text-decoration: none; }
-        .menu a:hover, .menu a.active { background: #1e293b; color: #fff; }
-        .main { margin-left: 260px; min-height: 100vh; }
-        .topbar { display: flex; justify-content: space-between; gap: 20px; padding: 17px 28px; background: #fff; border-bottom: 1px solid #e2e8f0; }
-        .topbar a { color: #334155; text-decoration: none; }
-        .page { max-width: 1180px; margin: 28px auto; padding: 0 24px; }
+        .page { width: 100%; max-width: 1180px; margin: 0 auto; }
         h1 { margin: 0; font-size: 24px; }
         h2 { margin: 0 0 16px; font-size: 17px; }
         .intro { margin: 5px 0 20px; color: #64748b; }
@@ -36,44 +26,21 @@
         button { min-height: 42px; padding: 0 20px; border: 0; border-radius: 6px; cursor: pointer; font: inherit; font-weight: 600; }
         .primary { background: #c62828; color: #fff; }
         .secondary { background: #fff; border: 1px solid #cbd5e1; color: #334155; }
-        @media (max-width: 900px) {
-            .sidebar { position: static; width: 100%; }
-            .menu { display: flex; flex-wrap: wrap; }
-            .menu a { padding: 10px 12px; }
-            .main { margin-left: 0; }
-            .topbar { padding: 14px 18px; }
-        }
         @media (max-width: 620px) {
             .fields { grid-template-columns: 1fr; }
-            .page { padding: 0 12px; margin-top: 18px; }
             .card { padding: 16px; }
-            .topbar { flex-direction: column; }
             .rating-grid th, .rating-grid td { padding: 7px 5px; font-size: 12px; }
         }
     </style>
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/student-portal.css?v=admin-shell-20261208">
 </head>
-<body>
-    <aside class="sidebar">
-        <div class="brand">My Internship Technologies</div>
-        <ul class="menu">
-            <li><a href="${pageContext.request.contextPath}/admin">🎓 Student Details</a></li>
-            <li><a href="${pageContext.request.contextPath}/admin/assignments">📝 Assignment Management</a></li>
-            <li><a href="${pageContext.request.contextPath}/admin/courses">🎥 Courses &amp; Lectures</a></li>
-            <li><a href="${pageContext.request.contextPath}/admin/evaluation-report">📋 Internship Evaluation Report</a></li>
-            <li><a href="${pageContext.request.contextPath}/admin?tab=offer-letter">📄 Certification</a></li>
-            <li><a class="active" href="${pageContext.request.contextPath}/admin/performance-certificate">🏅 Performance and Completion Certificate</a></li>
-        </ul>
-    </aside>
-    <div class="main">
-        <header class="topbar">
-            <strong>Online Internship Administration / Performance and Completion Certificate</strong>
-            <span>
-                <c:out value="${not empty sessionScope.userName ? sessionScope.userName : 'Admin'}"/>
-                &nbsp;|&nbsp; <a href="${pageContext.request.contextPath}/" target="_blank">Public Site</a>
-                &nbsp;|&nbsp; <a href="${pageContext.request.contextPath}/logout">Logout</a>
-            </span>
-        </header>
-        <main class="page">
+<body class="admin-panel-layout">
+    <jsp:include page="/WEB-INF/includes/admin-shell.jsp">
+        <jsp:param name="active" value="performance-certificate"/>
+        <jsp:param name="title" value="Performance and Completion Certificate"/>
+    </jsp:include>
+        <main class="page-content">
+        <div class="page">
             <h1>Performance and Completion Certificate</h1>
             <p class="intro">Enter the student’s details and evaluation to generate the certificate PDF.</p>
             <form method="post" action="${pageContext.request.contextPath}/admin/performance-certificate" target="_blank" accept-charset="UTF-8">
@@ -119,6 +86,7 @@
                     <button type="submit" class="primary">Generate Certificate PDF</button>
                 </div>
             </form>
+        </div>
         </main>
     </div>
 </body>

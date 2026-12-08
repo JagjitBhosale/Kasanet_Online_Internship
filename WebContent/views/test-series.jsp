@@ -20,7 +20,7 @@
                                resultStatus ("PASS"/"FAIL"), passed (boolean)
     - csrfToken      : String (from SessionUtil.getOrCreateCsrfToken(request))
   Optional Attributes:
-    - errorMessage   : String (flash error e.g. if < 40 questions available)
+    - errorMessage   : String (flash error, for example when fewer than the configured number of questions are available)
     - loadError      : String (database unavailable notice)
 
   FORM ACTIONS EXPECTED BY THIS PAGE:
@@ -43,17 +43,9 @@
             || request.getAttribute("loadError") != null;
     pageContext.setAttribute("backendMode", backendMode);
 
-    // Preview routing helper before TestSeriesServlet is attached
     if (!backendMode) {
-        String viewParam = request.getParameter("view");
-        if ("exam".equalsIgnoreCase(viewParam)) {
-            request.getRequestDispatcher("/views/test-runner.jsp").forward(request, response);
-            return;
-        }
-        if ("result".equalsIgnoreCase(viewParam)) {
-            request.getRequestDispatcher("/views/test-result.jsp").forward(request, response);
-            return;
-        }
+        response.sendRedirect(request.getContextPath() + "/test-series");
+        return;
     }
 %>
 <!DOCTYPE html>
@@ -241,7 +233,7 @@
     <main class="container">
         <section class="page-banner">
             <h1>Certification Test Series</h1>
-            <p>Select a certification track below to launch a randomized 40-question mock examination. Your answers are saved as you navigate between questions.</p>
+            <p>Each certification uses its configured question count. Your answers are saved as you navigate between questions.</p>
         </section>
 
         <c:if test="${not empty loadError}">
@@ -322,7 +314,7 @@
                                             </c:when>
                                             <c:otherwise>
                                                 <button type="button" class="btn-disabled" disabled
-                                                        title="At least 40 questions are required before starting">
+                                                        title="At least ${ts.questionsPerExam} questions are required before starting">
                                                     Requires <c:out value="${ts.questionsPerExam}"/> Questions (<c:out value="${ts.questionsNeeded}"/> more needed)
                                                 </button>
                                             </c:otherwise>

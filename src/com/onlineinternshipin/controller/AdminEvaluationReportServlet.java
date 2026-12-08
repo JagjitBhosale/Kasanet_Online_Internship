@@ -3,12 +3,12 @@ package com.onlineinternshipin.controller;
 import com.onlineinternshipin.model.InternshipEvaluationReport;
 import com.onlineinternshipin.model.InternshipEvaluationReport.CriterionEvaluation;
 import com.onlineinternshipin.utility.InternshipEvaluationPdfService;
+import com.onlineinternshipin.utility.SessionUtil;
 
 import javax.servlet.ServletException;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
-import javax.servlet.http.HttpSession;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -32,9 +32,7 @@ public class AdminEvaluationReportServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        HttpSession session = request.getSession(false);
-        if (!isAdmin(session)) {
-            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+        if (!SessionUtil.requireAdmin(request, response)) {
             return;
         }
         request.getRequestDispatcher("/views/admin-evaluation-report.jsp").forward(request, response);
@@ -44,9 +42,7 @@ public class AdminEvaluationReportServlet extends HttpServlet {
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         request.setCharacterEncoding("UTF-8");
-        HttpSession session = request.getSession(false);
-        if (!isAdmin(session)) {
-            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+        if (!SessionUtil.requireAdmin(request, response)) {
             return;
         }
 
@@ -106,11 +102,6 @@ public class AdminEvaluationReportServlet extends HttpServlet {
                 "inline; filename=\"internship_evaluation_" + (safeName.isEmpty() ? "report" : safeName) + ".pdf\"");
         response.setContentLength(pdf.length);
         response.getOutputStream().write(pdf);
-    }
-
-    private boolean isAdmin(HttpSession session) {
-        return session != null && session.getAttribute("userId") != null
-                && "ADMIN".equalsIgnoreCase(String.valueOf(session.getAttribute("userRole")));
     }
 
     private String required(HttpServletRequest request, String name, int maxLength) {

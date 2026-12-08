@@ -21,7 +21,7 @@
         .main { margin-left: 260px; min-height: 100vh; }
         .topbar { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 17px 28px; background: white; border-bottom: 1px solid #e2e8f0; }
         .topbar a { color: #334155; text-decoration: none; }
-        .page { max-width: 1220px; margin: 28px auto; padding: 0 24px; }
+        .page { width: 100%; max-width: none; margin: 0; padding: 0; }
         h1 { margin: 0; font-size: 24px; }
         .intro { margin: 5px 0 20px; color: #64748b; }
         .card { margin-bottom: 18px; padding: 22px; background: white; border: 1px solid #e2e8f0; border-radius: 10px; box-shadow: 0 2px 6px rgba(15, 23, 42, .04); }
@@ -52,7 +52,6 @@
         @media (max-width: 620px) {
             .fields { grid-template-columns: 1fr; }
             .wide { grid-column: auto; }
-            .page { padding: 0 12px; margin-top: 18px; }
             .card { padding: 16px; }
             .topbar { align-items: flex-start; flex-direction: column; }
         }
@@ -165,33 +164,13 @@
             .page-content { padding: 18px 12px; }
         }
     </style>
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/student-portal.css?v=admin-shell-20261208">
 </head>
-<body>
-    <aside class="sidebar">
-        <div class="brand">My Internship <span>Technologies</span></div>
-        <ul class="menu">
-            <li><a href="${pageContext.request.contextPath}/admin">🎓 Student Details</a></li>
-            <li><a href="${pageContext.request.contextPath}/admin/assignments">📝 Assignment Management</a></li>
-            <li><a href="${pageContext.request.contextPath}/admin/courses">🎥 Courses &amp; Lectures</a></li>
-            <li><a class="active" href="${pageContext.request.contextPath}/admin/evaluation-report">📋 Internship Evaluation Report</a></li>
-            <li><a href="${pageContext.request.contextPath}/admin?tab=offer-letter">📄 Certification</a></li>
-        </ul>
-    </aside>
-    <div class="main-wrapper">
-        <header class="topbar">
-            <div class="topbar-left">
-                <button type="button" class="btn-toggle-sidebar" onclick="toggleSidebar()" title="Toggle Sidebar">☰</button>
-                <span>Online Internship Administration / Internship Evaluation Report</span>
-            </div>
-            <div class="topbar-right">
-                <div class="user-pill">
-                    <div class="user-avatar">${not empty sessionScope.userName ? sessionScope.userName.substring(0,1).toUpperCase() : 'A'}</div>
-                    <span><c:out value="${not empty sessionScope.userName ? sessionScope.userName : 'Admin'}"/></span>
-                </div>
-                <a class="nav-btn nav-btn-outline" href="${pageContext.request.contextPath}/" target="_blank">Public Site</a>
-                <a class="nav-btn nav-btn-danger" href="${pageContext.request.contextPath}/logout">Logout</a>
-            </div>
-        </header>
+<body class="admin-panel-layout">
+    <jsp:include page="/WEB-INF/includes/admin-shell.jsp">
+        <jsp:param name="active" value="evaluation-report"/>
+        <jsp:param name="title" value="Internship Evaluation Report"/>
+    </jsp:include>
         <main class="page page-content">
             <h1>Internship Evaluation Report</h1>
             <p class="intro">Enter the evaluation details to generate a three-page PDF matching the uploaded report.</p>
@@ -225,7 +204,7 @@
                                 <tr><td>Attendance</td><td><input name="status0" value="100%" maxlength="40" required aria-label="Attendance status"></td><td><select name="rating0" required aria-label="Attendance rating"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option></select></td></tr>
                                 <tr><td>Punctuality &amp; Discipline</td><td><input name="status1" value="100%" maxlength="40" required aria-label="Punctuality and discipline status"></td><td><select name="rating1" required aria-label="Punctuality and discipline rating"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></td></tr>
                                 <tr><td>Understanding of Project Requirements</td><td><input name="status2" value="Completed" maxlength="40" required aria-label="Project requirements status"></td><td><select name="rating2" required aria-label="Project requirements rating"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></td></tr>
-                                <tr><td>Project Assignment</td><td><input name="status3" value="Completed" maxlength="40" required aria-label="Project assignment status"></td><td><select name="rating3" required aria-label="Project assignment rating"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></td></tr>
+                                <tr><td>Project Work</td><td><input name="status3" value="Completed" maxlength="40" required aria-label="Project work status"></td><td><select name="rating3" required aria-label="Project work rating"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></td></tr>
                                 <tr><td>Project Task Completion</td><td><input name="status4" value="Completed" maxlength="40" required aria-label="Task completion status"></td><td><select name="rating4" required aria-label="Task completion rating"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></td></tr>
                                 <tr><td>Technical Skills &amp; Practical Implementation</td><td><input name="status5" maxlength="40" required aria-label="Technical skills status"></td><td><select name="rating5" required aria-label="Technical skills rating"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></td></tr>
                                 <tr><td>Problem-Solving Ability</td><td><input name="status6" maxlength="40" required aria-label="Problem solving status"></td><td><select name="rating6" required aria-label="Problem solving rating"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></td></tr>

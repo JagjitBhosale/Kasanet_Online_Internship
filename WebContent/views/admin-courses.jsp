@@ -600,121 +600,14 @@
             }
         }
     </style>
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/student-portal.css?v=admin-shell-20261208">
 </head>
-<body>
+<body class="admin-panel-layout">
+    <jsp:include page="/WEB-INF/includes/admin-shell.jsp">
+        <jsp:param name="active" value="courses"/>
+        <jsp:param name="title" value="Courses &amp; Lectures"/>
+    </jsp:include>
 
-    <!-- Mobile Backdrop -->
-    <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
-
-    <!-- ================= LEFT SIDEBAR ================= -->
-    <aside class="sidebar" id="sidebar">
-        <!-- Top Red Header Banner -->
-        <div class="sidebar-header">
-            <img src="${pageContext.request.contextPath}/assets/images/logo.png" alt="My Internship Technologies Logo" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'36\' height=\'36\' viewBox=\'0 0 24 24\' fill=\'%23c62828\'><rect width=\'24\' height=\'24\' rx=\'4\' fill=\'white\'/><text x=\'50%25\' y=\'68%25\' text-anchor=\'middle\' font-size=\'14\' font-weight=\'bold\' fill=\'%23c62828\'>M</text></svg>'"/>
-            <div class="sidebar-header-text">
-                <h2>My Internship</h2>
-                <span>Technologies</span>
-            </div>
-        </div>
-
-        <!-- Sidebar Navigation Menu -->
-        <ul class="sidebar-menu">
-            <li class="sidebar-menu-item">
-                <a href="${pageContext.request.contextPath}/admin" class="sidebar-link">
-                    <span class="sidebar-link-content">
-                        <span class="sidebar-link-icon">🎓</span>
-                        <span>Student Details</span>
-                    </span>
-                </a>
-            </li>
-            <li class="sidebar-menu-item">
-                <a href="${pageContext.request.contextPath}/admin/assignments" class="sidebar-link">
-                    <span class="sidebar-link-content">
-                        <span class="sidebar-link-icon">📝</span>
-                        <span>Assignment Management</span>
-                    </span>
-                </a>
-            </li>
-            <li class="sidebar-menu-item">
-                <a href="${pageContext.request.contextPath}/admin/courses" class="sidebar-link active" aria-current="page">
-                    <span class="sidebar-link-content">
-                        <span class="sidebar-link-icon">🎥</span>
-                        <span>Courses &amp; Lectures</span>
-                    </span>
-                </a>
-            </li>
-            <li class="sidebar-menu-item">
-                <a href="${pageContext.request.contextPath}/admin/tests" class="sidebar-link">
-                    <span class="sidebar-link-content">
-                        <span class="sidebar-link-icon">🧪</span>
-                        <span>Test Series Management</span>
-                    </span>
-                </a>
-            </li>
-            <li class="sidebar-menu-item">
-                <a href="${pageContext.request.contextPath}/admin/test-reports" class="sidebar-link">
-                    <span class="sidebar-link-content">
-                        <span class="sidebar-link-icon">📊</span>
-                        <span>Student Test Reports</span>
-                    </span>
-                </a>
-            </li>
-            <li class="sidebar-menu-item">
-                <a href="${pageContext.request.contextPath}/admin/evaluation-report" class="sidebar-link">
-                    <span class="sidebar-link-content">
-                        <span class="sidebar-link-icon">📋</span>
-                        <span>Internship Evaluation Report</span>
-                    </span>
-                </a>
-            </li>
-            <li class="sidebar-menu-item">
-                <a href="${pageContext.request.contextPath}/admin?tab=offer-letter" class="sidebar-link">
-                    <span class="sidebar-link-content">
-                        <span class="sidebar-link-icon">📄</span>
-                        <span>Certification</span>
-                    </span>
-                </a>
-            </li>
-            <li class="sidebar-menu-item">
-                <a href="${pageContext.request.contextPath}/admin/performance-certificate" class="sidebar-link">
-                    <span class="sidebar-link-content">
-                        <span class="sidebar-link-icon">🏅</span>
-                        <span>Performance and Completion Certificate</span>
-                    </span>
-                </a>
-            </li>
-        </ul>
-    </aside>
-
-    <!-- ================= MAIN WRAPPER ================= -->
-    <div class="main-wrapper" id="mainWrapper">
-
-        <!-- Top Header Navigation -->
-        <header class="topbar">
-            <div class="topbar-left">
-                <button type="button" class="btn-toggle-sidebar" onclick="toggleSidebar()" title="Toggle Sidebar">
-                    ☰
-                </button>
-                <div class="portal-breadcrumb">
-                    Online Internship Administration / Courses &amp; Video Management
-                </div>
-            </div>
-
-            <div class="topbar-right">
-                <div class="user-pill">
-                    <div class="user-avatar">
-                        ${not empty sessionScope.userName ? sessionScope.userName.substring(0, 1).toUpperCase() : 'A'}
-                    </div>
-                    <span>${not empty sessionScope.userName ? sessionScope.userName : 'Admin'}</span>
-                </div>
-                <a href="${pageContext.request.contextPath}/courses" class="nav-btn nav-btn-outline" target="_blank">
-                    <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 11px;"></i> Student View
-                </a>
-                <a href="${pageContext.request.contextPath}/logout" class="nav-btn nav-btn-danger">Logout</a>
-            </div>
-        </header>
-
-        <!-- Main Page Content -->
         <main class="page-content">
 
             <!-- ─────────────────────────────────────────────────────────────

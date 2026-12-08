@@ -18,10 +18,6 @@
         <param-value>5</param-value>
     </context-param>
     <context-param>
-        <param-name>assignmentInstructionsUploadDir</param-name>
-        <param-value>uploads</param-value>
-    </context-param>
-    <context-param>
         <param-name>javax.servlet.jsp.jstl.fmt.timeZone</param-name>
         <param-value>Asia/Kolkata</param-value>
     </context-param>
@@ -217,45 +213,6 @@
         <url-pattern>/resume-upload</url-pattern>
     </servlet-mapping>
 
-    <!-- Assignments -->
-    <servlet>
-        <servlet-name>AssignmentServlet</servlet-name>
-        <servlet-class>com.onlineinternshipin.controller.AssignmentServlet</servlet-class>
-        <multipart-config>
-            <max-file-size>10485760</max-file-size>
-            <max-request-size>11534336</max-request-size>
-            <file-size-threshold>1048576</file-size-threshold>
-        </multipart-config>
-    </servlet>
-    <servlet-mapping>
-        <servlet-name>AssignmentServlet</servlet-name>
-        <url-pattern>/assignments</url-pattern>
-        <url-pattern>/assignment-details</url-pattern>
-    </servlet-mapping>
-
-    <!-- Admin assignment management and protected instruction PDFs -->
-    <servlet>
-        <servlet-name>AdminAssignmentServlet</servlet-name>
-        <servlet-class>com.onlineinternshipin.controller.AdminAssignmentServlet</servlet-class>
-        <multipart-config>
-            <max-file-size>5242880</max-file-size>
-            <max-request-size>6291456</max-request-size>
-            <file-size-threshold>1048576</file-size-threshold>
-        </multipart-config>
-    </servlet>
-    <servlet-mapping>
-        <servlet-name>AdminAssignmentServlet</servlet-name>
-        <url-pattern>/admin/assignments</url-pattern>
-    </servlet-mapping>
-    <servlet>
-        <servlet-name>AssignmentInstructionPdfServlet</servlet-name>
-        <servlet-class>com.onlineinternshipin.controller.AssignmentInstructionPdfServlet</servlet-class>
-    </servlet>
-    <servlet-mapping>
-        <servlet-name>AssignmentInstructionPdfServlet</servlet-name>
-        <url-pattern>/assignment-instructions</url-pattern>
-    </servlet-mapping>
-
     <!-- Lecture Videos -->
     <servlet>
         <servlet-name>LectureServlet</servlet-name>
@@ -346,35 +303,47 @@
         <url-pattern>/admin/courses</url-pattern>
     </servlet-mapping>
 
-    <!-- Online Test Series: Temporary Frontend Preview Routes
-         Backend team: replace <jsp-file> with <servlet-class> once TestSeriesServlet
-         and AdminTestSeriesServlet are implemented. -->
+    <!-- Online Test Series -->
     <servlet>
-        <servlet-name>TestSeriesView</servlet-name>
-        <jsp-file>/views/test-series.jsp</jsp-file>
+        <servlet-name>TestSeriesServlet</servlet-name>
+        <servlet-class>com.onlineinternshipin.controller.TestSeriesServlet</servlet-class>
     </servlet>
     <servlet-mapping>
-        <servlet-name>TestSeriesView</servlet-name>
+        <servlet-name>TestSeriesServlet</servlet-name>
         <url-pattern>/test-series</url-pattern>
         <url-pattern>/tests</url-pattern>
     </servlet-mapping>
 
     <servlet>
-        <servlet-name>AdminTestsView</servlet-name>
-        <jsp-file>/views/admin-tests.jsp</jsp-file>
+        <servlet-name>AdminTestSeriesServlet</servlet-name>
+        <servlet-class>com.onlineinternshipin.controller.AdminTestSeriesServlet</servlet-class>
+        <multipart-config>
+            <max-file-size>10485760</max-file-size>
+            <max-request-size>15728640</max-request-size>
+            <file-size-threshold>524288</file-size-threshold>
+        </multipart-config>
     </servlet>
     <servlet-mapping>
-        <servlet-name>AdminTestsView</servlet-name>
+        <servlet-name>AdminTestSeriesServlet</servlet-name>
         <url-pattern>/admin/tests</url-pattern>
     </servlet-mapping>
 
     <servlet>
-        <servlet-name>AdminTestReportsView</servlet-name>
-        <jsp-file>/views/admin-test-reports.jsp</jsp-file>
+        <servlet-name>AdminTestReportServlet</servlet-name>
+        <servlet-class>com.onlineinternshipin.controller.AdminTestReportServlet</servlet-class>
     </servlet>
     <servlet-mapping>
-        <servlet-name>AdminTestReportsView</servlet-name>
+        <servlet-name>AdminTestReportServlet</servlet-name>
         <url-pattern>/admin/test-reports</url-pattern>
+    </servlet-mapping>
+
+    <servlet>
+        <servlet-name>TestMediaServlet</servlet-name>
+        <servlet-class>com.onlineinternshipin.controller.TestMediaServlet</servlet-class>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>TestMediaServlet</servlet-name>
+        <url-pattern>/test-media</url-pattern>
     </servlet-mapping>
 
     <!-- Question Bank -->

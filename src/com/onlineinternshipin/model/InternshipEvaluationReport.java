@@ -11,7 +11,7 @@ public final class InternshipEvaluationReport {
         "Attendance",
         "Punctuality & Discipline",
         "Understanding of Project Requirements",
-        "Project Assignment",
+        "Project Work",
         "Project Task Completion",
         "Technical Skills & Practical Implementation",
         "Problem-Solving Ability",

@@ -1,45 +1,22 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
-<%--
-================================================================================
-  FRONTEND VIEW: Student Examination Runner (40 Questions, 1 at a time)
-  URL Route:     GET /test-series?view=exam&attemptId=<id>&q=<1..40>
-================================================================================
-  BACKEND INTEGRATION CONTRACT (TestSeriesServlet):
-  Required Request Attributes:
-    - attempt           : TestAttempt (attemptId, testSeriesTitle, testSeriesShortName,
-                          totalQuestions [40], passingPercentage)
-    - questions         : List<TestAttemptAnswer> (40 randomized questions;
-                          MUST NOT expose correctOption while IN_PROGRESS!)
-                          Fields: questionOrder, answered (boolean), markedForReview (boolean)
-    - currentQ          : Integer (1..40)
-    - currentQuestion   : TestAttemptAnswer (questionOrder, questionText,
-                          option1, option2, option3, option4, option5 [nullable],
-                          selectedOption [Integer 1..5 or null], markedForReview)
-    - attemptedCount    : Integer
-    - notAttemptedCount : Integer
-    - reviewCount       : Integer
-    - csrfToken         : String
-
-  AJAX / FORM ENDPOINTS CALLED BY THIS PAGE:
-    - Save / Reset Answer: POST /test-series
-      Params: csrfToken, action ("saveAnswer" | "resetAnswer"),
-              attemptId, questionOrder, selectedOption ("1".."5" or ""),
-              markedForReview ("true" | "false")
-      Expected AJAX JSON Response:
-        { "success": true, "attemptedCount": 12, "notAttemptedCount": 28, "reviewCount": 3 }
-    - Submit Examination: POST /test-series
-      Params: csrfToken, action="submit", attemptId, questionOrder, selectedOption
-      Expected Redirect: /test-series?view=result&attemptId=<id>
-================================================================================
---%>
+<%@ taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
+<%-- Controller-backed timed runner. The servlet supplies student-safe snapshots; answer keys stay server-side. --%>
 <%
     if (!com.onlineinternshipin.utility.SessionUtil.requireLogin(request, response)) {
+        return;
+    }
+    if (com.onlineinternshipin.utility.SessionUtil.isAdmin(request)) {
+        response.sendRedirect(request.getContextPath() + "/admin/tests");
         return;
     }
     boolean backendMode = request.getAttribute("attempt") != null
             && request.getAttribute("currentQuestion") != null;
     pageContext.setAttribute("backendMode", backendMode);
+    if (!backendMode) {
+        response.sendRedirect(request.getContextPath() + "/test-series");
+        return;
+    }
 
     String previewSeries = request.getParameter("series");
     if (previewSeries == null || previewSeries.trim().isEmpty()) {
@@ -91,7 +68,10 @@
         }
         .stat-pill.answered { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
         .stat-pill.review { background: #fffbeb; border-color: #fde68a; color: #b45309; }
+        .stat-pill.timer-pill { background: #fff7ed; border-color: #fdba74; color: #9a3412; font-variant-numeric: tabular-nums; min-width: 82px; text-align: center; }
+        .stat-pill.timer-pill.timer-warning { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
         .save-indicator { font-size: 0.82rem; color: #64748b; min-width: 90px; text-align: right; }
+        .question-type-label { color: #475569; font-size: .82rem; font-weight: 700; text-transform: capitalize; }
         .exam-shell {
             max-width: 1280px;
             margin: 24px auto 48px;
@@ -149,6 +129,21 @@
         }
         .option-label-key { font-weight: 700; color: #1e293b; min-width: 22px; }
         .option-label-text { color: #334155; font-size: 0.97rem; white-space: pre-wrap; }
+        .typed-answer-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 40%); align-items: center; gap: 14px; padding: 12px 15px; border: 1px solid #d8e0eb; border-radius: 8px; background: #fff; }
+        .typed-answer-row select { width: 100%; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #1e293b; font: inherit; }
+        .statement-table-wrap { width: 100%; overflow-x: auto; border: 1px solid #d8e0eb; border-radius: 10px; background: #ffffff; }
+        .statement-answer-table { width: 100%; min-width: 480px; border-collapse: collapse; text-align: center; }
+        .statement-answer-table th,
+        .statement-answer-table td { padding: 13px 16px; border-bottom: 1px solid #e2e8f0; }
+        .statement-answer-table th { background: #f1f5f9; color: #1e3a8a; font-size: 0.9rem; font-weight: 700; }
+        .statement-answer-table th:first-child,
+        .statement-answer-table td:first-child { width: 68%; text-align: left; }
+        .statement-answer-table td:first-child { color: #334155; }
+        .statement-answer-table tbody tr:last-child td { border-bottom: 0; }
+        .statement-answer-table tbody tr:hover { background: #f8fbff; }
+        .statement-choice { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 70px; color: #334155; font-weight: 600; cursor: pointer; }
+        .statement-choice input { width: 18px; height: 18px; accent-color: #1d4ed8; cursor: pointer; }
+        .exam-question-image { display: block; max-width: 100%; max-height: 420px; object-fit: contain; margin: 0 0 20px; border: 1px solid #dbe2ec; border-radius: 8px; background: #fff; }
         .exam-tools-row {
             display: flex;
             flex-direction: column;
@@ -280,6 +275,9 @@
         }
         @media (max-width: 560px) {
             .question-card { padding: 20px 16px; }
+            .typed-answer-row { grid-template-columns: 1fr; gap: 8px; }
+            .statement-answer-table th,
+            .statement-answer-table td { padding: 11px 12px; }
         }
     </style>
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/student-portal.css">
@@ -295,15 +293,22 @@
             <div class="exam-header">
                 <div class="exam-title-group">
                     <h1><c:out value="${attempt.testSeriesTitle}"/></h1>
-                    <p>Randomized Examination &middot; Passing Score: <c:out value="${attempt.passingPercentage}"/>%</p>
+                    <p><c:out value="${attempt.totalQuestions}"/>-question randomized examination (1 minute per question) &middot; Passing Score: <c:out value="${attempt.passingPercentage}"/>%</p>
                 </div>
                 <div class="exam-status-pills">
                     <span class="stat-pill answered" id="attemptedPill">Attempted: <c:out value="${attemptedCount}"/> / <c:out value="${attempt.totalQuestions}"/></span>
                     <span class="stat-pill" id="unansweredPill">Unanswered: <c:out value="${notAttemptedCount}"/></span>
                     <span class="stat-pill review" id="reviewPill">Review Later: <c:out value="${reviewCount}"/></span>
+                    <span class="stat-pill timer-pill" id="examTimer" role="timer" aria-live="off"
+                          data-remaining-seconds="${attempt.remainingSeconds}"><fmt:formatNumber value="${(attempt.remainingSeconds - (attempt.remainingSeconds mod 60)) div 60}" minIntegerDigits="2" maxFractionDigits="0" groupingUsed="false"/>:<fmt:formatNumber value="${attempt.remainingSeconds mod 60}" minIntegerDigits="2" maxFractionDigits="0" groupingUsed="false"/></span>
                     <span class="save-indicator" id="saveStatus">Saved</span>
                 </div>
             </div>
+            <c:if test="${not empty errorMessage}">
+                <div class="preview-banner">
+                    <div class="preview-banner-inner"><c:out value="${errorMessage}"/></div>
+                </div>
+            </c:if>
 
             <main class="exam-shell">
                 <section class="question-card">
@@ -311,47 +316,28 @@
                         <span class="question-counter">
                             Question <c:out value="${currentQ}"/> of <c:out value="${attempt.totalQuestions}"/>
                         </span>
-                        <span style="font-size:0.84rem;color:#64748b;">Select one answer option</span>
+                        <span class="question-type-label"><c:out value="${currentQuestion.questionType}"/></span>
                     </div>
 
                     <div class="question-text"><c:out value="${currentQuestion.questionText}"/></div>
+                    <c:forEach items="${currentQuestion.media}" var="questionMedia">
+                        <img class="exam-question-image"
+                             src="${pageContext.request.contextPath}/test-media?id=${questionMedia.mediaAssetId}&amp;attemptId=${attempt.attemptId}"
+                             alt="Image for question ${currentQuestion.questionOrder}">
+                    </c:forEach>
 
                     <form id="answerForm" method="post" action="${pageContext.request.contextPath}/test-series">
                         <input type="hidden" name="csrfToken" id="csrfTokenInput" value="<c:out value='${csrfToken}'/>">
                         <input type="hidden" name="attemptId" id="attemptIdInput" value="${attempt.attemptId}">
                         <input type="hidden" name="questionOrder" id="questionOrderInput" value="${currentQ}">
                         <input type="hidden" name="action" id="formActionInput" value="saveAnswer">
-                        <input type="hidden" name="navQ" id="navQInput" value="${currentQ}">
+                        <input type="hidden" name="submissionReason" id="submissionReasonInput" value="manual">
+                        <input type="hidden" name="responseJson" id="responseJsonInput" value="">
+                        <textarea id="questionDataJson" hidden><c:out value="${currentQuestion.questionDataJson}"/></textarea>
+                        <textarea id="responseSnapshotJson" hidden><c:out value="${currentQuestion.responseJson}"/></textarea>
+                        <input type="hidden" id="questionTypeInput" value="<c:out value='${currentQuestion.questionType}'/>">
 
-                        <div class="options-list" id="optionsList">
-                            <label class="option-item ${currentQuestion.selectedOption == 1 ? 'selected' : ''}">
-                                <input type="radio" name="selectedOption" value="1" ${currentQuestion.selectedOption == 1 ? 'checked' : ''}>
-                                <span class="option-label-key">A.</span>
-                                <span class="option-label-text"><c:out value="${currentQuestion.option1}"/></span>
-                            </label>
-                            <label class="option-item ${currentQuestion.selectedOption == 2 ? 'selected' : ''}">
-                                <input type="radio" name="selectedOption" value="2" ${currentQuestion.selectedOption == 2 ? 'checked' : ''}>
-                                <span class="option-label-key">B.</span>
-                                <span class="option-label-text"><c:out value="${currentQuestion.option2}"/></span>
-                            </label>
-                            <label class="option-item ${currentQuestion.selectedOption == 3 ? 'selected' : ''}">
-                                <input type="radio" name="selectedOption" value="3" ${currentQuestion.selectedOption == 3 ? 'checked' : ''}>
-                                <span class="option-label-key">C.</span>
-                                <span class="option-label-text"><c:out value="${currentQuestion.option3}"/></span>
-                            </label>
-                            <label class="option-item ${currentQuestion.selectedOption == 4 ? 'selected' : ''}">
-                                <input type="radio" name="selectedOption" value="4" ${currentQuestion.selectedOption == 4 ? 'checked' : ''}>
-                                <span class="option-label-key">D.</span>
-                                <span class="option-label-text"><c:out value="${currentQuestion.option4}"/></span>
-                            </label>
-                            <c:if test="${not empty currentQuestion.option5}">
-                                <label class="option-item ${currentQuestion.selectedOption == 5 ? 'selected' : ''}">
-                                    <input type="radio" name="selectedOption" value="5" ${currentQuestion.selectedOption == 5 ? 'checked' : ''}>
-                                    <span class="option-label-key">E.</span>
-                                    <span class="option-label-text"><c:out value="${currentQuestion.option5}"/></span>
-                                </label>
-                            </c:if>
-                        </div>
+                        <div class="options-list" id="optionsList" aria-live="polite"></div>
 
                         <div class="exam-tools-row">
                             <button type="button" class="btn-reset-answer" id="resetAnswerBtn">
@@ -375,9 +361,6 @@
                                     </button>
                                 </c:if>
                             </div>
-                            <button type="button" class="btn-nav btn-submit-exam" id="submitExamBtn">
-                                Submit Exam
-                            </button>
                         </div>
                     </form>
                 </section>
@@ -418,121 +401,381 @@
                     var csrfToken = document.getElementById("csrfTokenInput").value;
                     var saveStatus = document.getElementById("saveStatus");
                     var reviewCheckbox = document.getElementById("reviewCheckbox");
-                    var optionRadios = document.querySelectorAll('input[name="selectedOption"]');
                     var currentTile = document.querySelector('.q-tile[data-q="' + currentQ + '"]');
+                    var optionsList = document.getElementById("optionsList");
+                    var questionData = JSON.parse(document.getElementById("questionDataJson").value);
+                    var responseType = document.getElementById("questionTypeInput").value;
+                    if (responseType === "IMAGE_BASED") responseType = questionData.responseType;
+                    var savedResponseText = document.getElementById("responseSnapshotJson").value;
+                    var savedResponse = savedResponseText ? JSON.parse(savedResponseText) : {};
+                    var saveChain = Promise.resolve();
+                    var submitting = false;
+                    var timerElement = document.getElementById("examTimer");
+                    var remainingSeconds = parseInt(timerElement.getAttribute("data-remaining-seconds"), 10);
+                    var clientDeadline = Date.now() + Math.max(0, remainingSeconds) * 1000;
 
-                    function getSelectedOption() {
-                        for (var i = 0; i < optionRadios.length; i++) {
-                            if (optionRadios[i].checked) return optionRadios[i].value;
+                    function addChoice(id, text, checked, multiple, displayLabel) {
+                        var label = document.createElement("label");
+                        label.className = "option-item" + (checked ? " selected" : "");
+                        var input = document.createElement("input");
+                        input.type = multiple ? "checkbox" : "radio";
+                        input.name = "questionChoice";
+                        input.value = id;
+                        input.checked = checked;
+                        var key = document.createElement("span");
+                        key.className = "option-label-key";
+                        key.textContent = displayLabel ? displayLabel + "." : "";
+                        var content = document.createElement("span");
+                        content.className = "option-label-text";
+                        content.textContent = text;
+                        label.appendChild(input);
+                        if (displayLabel) label.appendChild(key);
+                        label.appendChild(content);
+                        optionsList.appendChild(label);
+                    }
+
+                    function renderChoices() {
+                        optionsList.innerHTML = "";
+                        if (responseType === "SINGLE_MCQ" || responseType === "MULTI_MCQ") {
+                            var chosen = savedResponse.selectedOptionIds || [];
+                            (questionData.options || []).forEach(function (option, optionIndex) {
+                                addChoice(option.id, option.text, chosen.indexOf(option.id) >= 0,
+                                    responseType === "MULTI_MCQ",
+                                    String.fromCharCode(65 + optionIndex));
+                            });
+                        } else if (responseType === "YES_NO" || responseType === "TRUE_FALSE") {
+                            var statementAnswers = savedResponse.answers || {};
+                            var choices = responseType === "YES_NO" ? ["YES", "NO"] : ["TRUE", "FALSE"];
+                            var statements = questionData.statements || [];
+                            if (!statements.length && responseType === "YES_NO") {
+                                addChoice("YES", "YES", savedResponse.answer === "YES", false);
+                                addChoice("NO", "NO", savedResponse.answer === "NO", false);
+                            }
+                            if (statements.length) {
+                                var choiceLabels = responseType === "YES_NO"
+                                    ? ["Yes", "No"] : ["True", "False"];
+                                var tableWrap = document.createElement("div");
+                                tableWrap.className = "statement-table-wrap";
+                                var table = document.createElement("table");
+                                table.className = "statement-answer-table";
+                                table.setAttribute("aria-label", responseType === "YES_NO"
+                                    ? "Statements with Yes or No answers"
+                                    : "Statements with True or False answers");
+                                var tableHead = document.createElement("thead");
+                                var headerRow = document.createElement("tr");
+                                ["Statement"].concat(choiceLabels).forEach(function (heading) {
+                                    var header = document.createElement("th");
+                                    header.scope = "col";
+                                    header.textContent = heading;
+                                    headerRow.appendChild(header);
+                                });
+                                tableHead.appendChild(headerRow);
+                                table.appendChild(tableHead);
+
+                                var tableBody = document.createElement("tbody");
+                                statements.forEach(function (statement, statementIndex) {
+                                    var row = document.createElement("tr");
+                                    var statementCell = document.createElement("td");
+                                    statementCell.textContent = statement.text
+                                        || ("Statement " + (statementIndex + 1));
+                                    row.appendChild(statementCell);
+                                    choices.forEach(function (answer, answerIndex) {
+                                        var answerCell = document.createElement("td");
+                                        var label = document.createElement("label");
+                                        label.className = "statement-choice";
+                                        var input = document.createElement("input");
+                                        input.type = "radio";
+                                        input.name = "statement_" + statement.id;
+                                        input.value = answer;
+                                        input.setAttribute("data-statement-id", statement.id);
+                                        input.checked = statementAnswers[statement.id] === answer;
+                                        input.setAttribute("aria-label",
+                                            (statement.text || ("Statement " + (statementIndex + 1)))
+                                            + " - " + choiceLabels[answerIndex]);
+                                        label.appendChild(input);
+                                        label.appendChild(document.createTextNode(choiceLabels[answerIndex]));
+                                        answerCell.appendChild(label);
+                                        row.appendChild(answerCell);
+                                    });
+                                    tableBody.appendChild(row);
+                                });
+                                table.appendChild(tableBody);
+                                tableWrap.appendChild(table);
+                                optionsList.appendChild(tableWrap);
+                            }
+                        } else if (responseType === "MATCH") {
+                            var matches = savedResponse.matches || {};
+                            (questionData.leftItems || []).forEach(function (item) {
+                                var row = document.createElement("label");
+                                row.className = "typed-answer-row";
+                                var text = document.createElement("span");
+                                text.textContent = item.text || item.label || item.id;
+                                var select = document.createElement("select");
+                                select.setAttribute("data-left-id", item.id);
+                                select.appendChild(new Option("Select a match", ""));
+                                (questionData.rightItems || []).forEach(function (choice) {
+                                    var option = new Option(choice.text || choice.label || choice.id, choice.id);
+                                    option.selected = matches[item.id] === choice.id;
+                                    select.appendChild(option);
+                                });
+                                row.appendChild(text);
+                                row.appendChild(select);
+                                optionsList.appendChild(row);
+                            });
+                        } else if (responseType === "DROPDOWN") {
+                            var selections = savedResponse.selections || {};
+                            (questionData.blanks || []).forEach(function (blank) {
+                                var row = document.createElement("label");
+                                row.className = "typed-answer-row";
+                                var text = document.createElement("span");
+                                text.textContent = blank.prompt || blank.text || blank.label || blank.id;
+                                var select = document.createElement("select");
+                                select.setAttribute("data-blank-id", blank.id);
+                                select.appendChild(new Option("Select an answer", ""));
+                                (blank.choices || []).forEach(function (choice) {
+                                    var option = new Option(choice.text || choice.label || choice.id, choice.id);
+                                    option.selected = selections[blank.id] === choice.id;
+                                    select.appendChild(option);
+                                });
+                                row.appendChild(text);
+                                row.appendChild(select);
+                                optionsList.appendChild(row);
+                            });
+                        } else if (responseType === "SENTENCE_COMPLETION") {
+                            var sentenceAnswers = savedResponse.answers || {};
+                            (questionData.blanks || []).forEach(function (blank) {
+                                var row = document.createElement("label");
+                                row.className = "typed-answer-row";
+                                var prompt = document.createElement("span");
+                                prompt.textContent = blank.prompt || blank.id;
+                                var input = document.createElement("input");
+                                input.type = "text";
+                                input.maxLength = 2000;
+                                input.setAttribute("data-sentence-id", blank.id);
+                                input.value = sentenceAnswers[blank.id] || "";
+                                row.appendChild(prompt);
+                                row.appendChild(input);
+                                optionsList.appendChild(row);
+                            });
                         }
-                        return "";
+                        syncOptionHighlight();
+                    }
+
+                    function currentResponse() {
+                        var response = {};
+                        if (responseType === "SINGLE_MCQ" || responseType === "MULTI_MCQ") {
+                            var selectedIds = [];
+                            optionsList.querySelectorAll('input[name="questionChoice"]:checked')
+                                .forEach(function (input) { selectedIds.push(input.value); });
+                            if (selectedIds.length) response.selectedOptionIds = selectedIds;
+                        } else if (responseType === "YES_NO" || responseType === "TRUE_FALSE") {
+                            if (!questionData.statements || !questionData.statements.length) {
+                                var yesNo = optionsList.querySelector('input[name="questionChoice"]:checked');
+                                if (yesNo) response.answer = yesNo.value;
+                            } else {
+                                var statementAnswers = {};
+                                optionsList.querySelectorAll('input[data-statement-id]:checked')
+                                    .forEach(function (input) {
+                                        statementAnswers[input.getAttribute("data-statement-id")] = input.value;
+                                    });
+                                if (Object.keys(statementAnswers).length) response.answers = statementAnswers;
+                            }
+                        } else if (responseType === "MATCH") {
+                            var matches = {};
+                            optionsList.querySelectorAll("select[data-left-id]").forEach(function (select) {
+                                if (select.value) matches[select.getAttribute("data-left-id")] = select.value;
+                            });
+                            if (Object.keys(matches).length) response.matches = matches;
+                        } else if (responseType === "DROPDOWN") {
+                            var selections = {};
+                            optionsList.querySelectorAll("select[data-blank-id]").forEach(function (select) {
+                                if (select.value) selections[select.getAttribute("data-blank-id")] = select.value;
+                            });
+                            if (Object.keys(selections).length) response.selections = selections;
+                        } else if (responseType === "SENTENCE_COMPLETION") {
+                            var sentenceAnswers = {};
+                            optionsList.querySelectorAll('input[data-sentence-id]').forEach(function (input) {
+                                if (input.value.trim()) {
+                                    sentenceAnswers[input.getAttribute("data-sentence-id")] = input.value;
+                                }
+                            });
+                            if (Object.keys(sentenceAnswers).length) response.answers = sentenceAnswers;
+                        }
+                        var populated = response.selectedOptionIds || response.matches
+                            || response.selections || response.answers || response.answer;
+                        var json = populated ? JSON.stringify(response) : "";
+                        document.getElementById("responseJsonInput").value = json;
+                        return json;
                     }
 
                     function syncOptionHighlight() {
-                        document.querySelectorAll(".option-item").forEach(function (lbl) {
-                            var radio = lbl.querySelector('input[type="radio"]');
-                            lbl.classList.toggle("selected", radio && radio.checked);
+                        optionsList.querySelectorAll(".option-item").forEach(function (label) {
+                            var input = label.querySelector("input");
+                            label.classList.toggle("selected", Boolean(input && input.checked));
                         });
                     }
 
-                    function syncCurrentTile(selectedVal, reviewChecked) {
+                    function syncCurrentTile(answered, reviewChecked) {
                         if (!currentTile) return;
-                        currentTile.classList.toggle("answered", Boolean(selectedVal));
+                        currentTile.classList.toggle("answered", answered);
                         currentTile.classList.toggle("review", Boolean(reviewChecked));
                     }
 
-                    function persistAnswer(actionName, callback) {
-                        var selectedVal = actionName === "resetAnswer" ? "" : getSelectedOption();
-                        var reviewChecked = reviewCheckbox ? reviewCheckbox.checked : false;
-                        saveStatus.textContent = "Saving...";
+                    function showServerCounts(data) {
+                        if (data.timedOut && data.redirectUrl) {
+                            submitting = true;
+                            window.location.replace(data.redirectUrl);
+                            return;
+                        }
+                        document.getElementById("attemptedPill").textContent =
+                            "Attempted: " + data.attemptedCount + " / " + totalQuestions;
+                        document.getElementById("unansweredPill").textContent =
+                            "Unanswered: " + data.notAttemptedCount;
+                        document.getElementById("reviewPill").textContent =
+                            "Review Later: " + data.reviewCount;
+                        if (typeof data.remainingSeconds === "number") {
+                            remainingSeconds = Math.min(remainingSeconds, data.remainingSeconds);
+                            clientDeadline = Math.min(clientDeadline, Date.now() + data.remainingSeconds * 1000);
+                            updateTimer();
+                        }
+                    }
 
+                    function persistAnswer(actionName) {
+                        var responseJson = actionName === "resetAnswer" ? "" : currentResponse();
+                        var reviewChecked = reviewCheckbox.checked;
+                        saveStatus.textContent = "Saving...";
                         var params = new URLSearchParams();
                         params.append("csrfToken", csrfToken);
                         params.append("action", actionName);
                         params.append("attemptId", attemptId);
                         params.append("questionOrder", currentQ);
-                        params.append("selectedOption", selectedVal);
+                        params.append("responseJson", responseJson);
                         params.append("markedForReview", String(reviewChecked));
+                        var request = saveChain.catch(function () {})
+                            .then(function () {
+                                return fetch(baseUrl, {
+                                    method: "POST",
+                                    headers: {
+                                        "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+                                        "X-Requested-With": "XMLHttpRequest",
+                                        "Accept": "application/json"
+                                    },
+                                    body: params.toString()
+                                });
+                            })
+                            .then(function (res) {
+                                return res.json().then(function (data) {
+                                    if (data.timedOut && data.redirectUrl) {
+                                        showServerCounts(data);
+                                        return data;
+                                    }
+                                    if (!res.ok || !data.success) {
+                                        throw new Error(data.message || "Answer could not be saved.");
+                                    }
+                                    showServerCounts(data);
+                                    saveStatus.textContent = "Saved";
+                                    syncCurrentTile(Boolean(responseJson), reviewChecked);
+                                    return data;
+                                });
+                            })
+                            .catch(function (error) {
+                                saveStatus.textContent = "Save failed";
+                                throw error;
+                            });
+                        saveChain = request.catch(function () {});
+                        return request;
+                    }
 
-                        fetch(baseUrl, {
-                            method: "POST",
-                            headers: {
-                                "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
-                                "X-Requested-With": "XMLHttpRequest",
-                                "Accept": "application/json"
-                            },
-                            body: params.toString()
-                        })
-                        .then(function (res) { return res.json(); })
-                        .then(function (data) {
-                            if (data && data.success) {
-                                saveStatus.textContent = "Saved";
-                                document.getElementById("attemptedPill").textContent =
-                                    "Attempted: " + data.attemptedCount + " / " + totalQuestions;
-                                document.getElementById("unansweredPill").textContent =
-                                    "Unanswered: " + data.notAttemptedCount;
-                                document.getElementById("reviewPill").textContent =
-                                    "Review Later: " + data.reviewCount;
-                                syncCurrentTile(selectedVal, reviewChecked);
-                            } else {
-                                saveStatus.textContent = "Error saving";
-                            }
-                            if (typeof callback === "function") callback();
-                        })
-                        .catch(function () {
-                            saveStatus.textContent = "Offline";
-                            if (typeof callback === "function") callback();
+                    function updateTimer() {
+                        remainingSeconds = Math.max(0, Math.ceil((clientDeadline - Date.now()) / 1000));
+                        var minutes = Math.floor(remainingSeconds / 60);
+                        var seconds = remainingSeconds % 60;
+                        timerElement.textContent = String(minutes).padStart(2, "0") + ":"
+                            + String(seconds).padStart(2, "0");
+                        timerElement.classList.toggle("timer-warning", remainingSeconds <= 300);
+                        if (remainingSeconds <= 0) autoSubmit();
+                    }
+
+                    function autoSubmit() {
+                        if (submitting) return;
+                        submitting = true;
+                        document.getElementById("formActionInput").value = "submit";
+                        document.getElementById("submissionReasonInput").value = "timeout";
+                        currentResponse();
+                        document.getElementById("answerForm").submit();
+                    }
+
+                    function navigateToQuestion(targetQ) {
+                        if (targetQ < 1 || targetQ > totalQuestions || targetQ === currentQ) return;
+                        persistAnswer("saveAnswer").then(function () {
+                            window.location.href = baseUrl + "?view=exam&attemptId="
+                                + encodeURIComponent(attemptId) + "&q=" + targetQ;
+                        }).catch(function () {
+                            window.alert("Your answer could not be saved. Please retry before navigating.");
                         });
                     }
 
-                    optionRadios.forEach(function (radio) {
-                        radio.addEventListener("change", function () {
-                            syncOptionHighlight();
-                            persistAnswer("saveAnswer");
-                        });
+                    renderChoices();
+                    currentResponse();
+                    optionsList.addEventListener("change", function () {
+                        syncOptionHighlight();
+                        persistAnswer("saveAnswer").catch(function () {});
+                    });
+                    optionsList.addEventListener("input", function (event) {
+                    if (event.target && event.target.hasAttribute("data-sentence-id")) {
+                        window.clearTimeout(event.target.saveTimer);
+                        event.target.saveTimer = window.setTimeout(function () {
+                            persistAnswer("saveAnswer").catch(function () {});
+                        }, 350);
+                    }
                     });
                     if (reviewCheckbox) {
                         reviewCheckbox.addEventListener("change", function () {
-                            persistAnswer("saveAnswer");
+                            persistAnswer("saveAnswer").catch(function () {});
                         });
                     }
                     var resetBtn = document.getElementById("resetAnswerBtn");
                     if (resetBtn) {
                         resetBtn.addEventListener("click", function () {
-                            optionRadios.forEach(function (radio) { radio.checked = false; });
+                            optionsList.querySelectorAll("input").forEach(function (input) { input.checked = false; });
+                            optionsList.querySelectorAll('input[type="text"]').forEach(function (input) { input.value = ""; });
+                            optionsList.querySelectorAll("select").forEach(function (select) { select.value = ""; });
+                            savedResponse = {};
                             syncOptionHighlight();
-                            persistAnswer("resetAnswer");
-                        });
-                    }
-
-                    function navigateToQuestion(targetQ) {
-                        persistAnswer("saveAnswer", function () {
-                            window.location.href = baseUrl + "?view=exam&attemptId=" + encodeURIComponent(attemptId) + "&q=" + targetQ;
+                            document.getElementById("responseJsonInput").value = "";
+                            persistAnswer("resetAnswer").catch(function () {});
                         });
                     }
                     var prevBtn = document.getElementById("prevBtn");
                     if (prevBtn && !prevBtn.disabled) {
                         prevBtn.addEventListener("click", function () {
-                            if (currentQ > 1) navigateToQuestion(currentQ - 1);
+                            navigateToQuestion(currentQ - 1);
                         });
                     }
                     var nextBtn = document.getElementById("nextBtn");
                     if (nextBtn) {
                         nextBtn.addEventListener("click", function () {
-                            if (currentQ < totalQuestions) navigateToQuestion(currentQ + 1);
+                            navigateToQuestion(currentQ + 1);
                         });
                     }
+                    document.querySelectorAll(".q-tile").forEach(function (tile) {
+                        tile.addEventListener("click", function (event) {
+                            event.preventDefault();
+                            navigateToQuestion(parseInt(tile.getAttribute("data-q"), 10));
+                        });
+                    });
                     window.confirmAndSubmitExam = function () {
-                        if (window.confirm("Are you sure you want to submit your examination?")) {
+                        if (!submitting && window.confirm("Are you sure you want to submit your examination?")) {
+                            submitting = true;
                             var form = document.getElementById("answerForm");
                             document.getElementById("formActionInput").value = "submit";
+                            document.getElementById("submissionReasonInput").value = "manual";
+                            currentResponse();
                             form.submit();
                         }
                     };
-                    var submitBtn = document.getElementById("submitExamBtn");
-                    if (submitBtn) {
-                        submitBtn.addEventListener("click", window.confirmAndSubmitExam);
-                    }
+                    updateTimer();
+                    window.setInterval(updateTimer, 250);
                 })();
             </script>
         </c:when>
@@ -583,7 +826,6 @@
                             <button type="button" class="btn-nav btn-prev" id="previewPrevBtn">&larr; Previous Question</button>
                             <button type="button" class="btn-nav btn-next" id="previewNextBtn">Next Question &rarr;</button>
                         </div>
-                        <button type="button" class="btn-nav btn-submit-exam" id="previewSubmitBtn">Submit Exam</button>
                     </div>
                 </section>
 
@@ -755,8 +997,6 @@
                                 + encodeURIComponent(seriesCode);
                         }
                     };
-                    document.getElementById("previewSubmitBtn").addEventListener("click", window.submitPreviewExam);
-
                     render();
                 })();
             </script>

@@ -42,7 +42,6 @@ import org.apache.poi.xwpf.usermodel.XWPFTableRow;
 import org.apache.poi.wp.usermodel.HeaderFooterType;
 
 import com.onlineinternshipin.dao.AchievementDAO;
-import com.onlineinternshipin.dao.AssignmentDAO;
 import com.onlineinternshipin.dao.CertificationDAO;
 import com.onlineinternshipin.dao.CompetitionDAO;
 import com.onlineinternshipin.dao.EducationDAO;
@@ -54,7 +53,6 @@ import com.onlineinternshipin.dao.PlatformProjectReportDAO;
 import com.onlineinternshipin.dao.SkillDAO;
 import com.onlineinternshipin.dao.UserDAO;
 import com.onlineinternshipin.model.Achievement;
-import com.onlineinternshipin.model.Assignment;
 import com.onlineinternshipin.model.Certification;
 import com.onlineinternshipin.model.Competition;
 import com.onlineinternshipin.model.Education;
@@ -71,7 +69,6 @@ public class DashboardServlet extends HttpServlet {
 
     private static final Logger LOGGER = Logger.getLogger(DashboardServlet.class.getName());
     private final UserDAO userDAO = new UserDAO();
-    private final AssignmentDAO assignmentDAO = new AssignmentDAO();
     private final ProfileDAO profileDAO = new ProfileDAO();
     private final EducationDAO educationDAO = new EducationDAO();
     private final SkillDAO skillDAO = new SkillDAO();
@@ -142,14 +139,6 @@ public class DashboardServlet extends HttpServlet {
         List<Achievement> achievementList = achievementDAO.getAchievementsByUserId(userId);
         List<Hackathon> hackathonList = hackathonDAO.getHackathonsByUserId(userId);
         List<Competition> competitionList = competitionDAO.getCompetitionsByUserId(userId);
-        List<Assignment> assignmentList;
-        try {
-            assignmentList = assignmentDAO.getAssignmentsForStudent(userId);
-        } catch (SQLException exception) {
-            LOGGER.log(Level.SEVERE, "Unable to load dashboard assignments for userId=" + userId, exception);
-            resp.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-            return;
-        }
         int profileCompletion = profileDAO.calculateProfileCompletion(userId);
         profileDAO.updateProfileCompletion(userId, profileCompletion);
         if (profile != null) {
@@ -160,7 +149,7 @@ public class DashboardServlet extends HttpServlet {
             String format = req.getParameter("format");
             List<String[]> reportRows = createReportRows(user, profile, educationList, skillList, projectList,
                     certificationList, platformCertificateList, platformProjectReportList, achievementList,
-                    hackathonList, competitionList, assignmentList, profileCompletion);
+                    hackathonList, competitionList, profileCompletion);
             if ("pdf".equalsIgnoreCase(format)) {
                 writePdfReport(resp, reportRows);
             } else if ("word".equalsIgnoreCase(format)) {
@@ -194,13 +183,6 @@ public class DashboardServlet extends HttpServlet {
         req.setAttribute("achievementList", achievementList);
         req.setAttribute("hackathonList", hackathonList);
         req.setAttribute("competitionList", competitionList);
-        req.setAttribute("assignmentList", assignmentList);
-        req.setAttribute("assignedAssignmentCount", assignmentList.size());
-        int completedAssignmentCount = countCompletedAssignments(assignmentList);
-        req.setAttribute("completedAssignmentCount", completedAssignmentCount);
-        req.setAttribute("pendingAssignmentCount", assignmentList.size() - completedAssignmentCount);
-        req.setAttribute("assignmentCompletionPercent", assignmentList.isEmpty()
-                ? 0 : (int) Math.round(completedAssignmentCount * 100.0 / assignmentList.size()));
         req.setAttribute("profileCompletion", profileCompletion);
         req.setAttribute("platformCertificateStorageAvailable", platformCertificateStorageAvailable);
         req.setAttribute("activeSection", activeSection);
@@ -232,24 +214,12 @@ public class DashboardServlet extends HttpServlet {
         return populatedRecords;
     }
 
-    private int countCompletedAssignments(List<Assignment> assignments) {
-        int completedCount = 0;
-        for (Assignment assignment : assignments) {
-            if (assignment.getStatus() != null
-                    && "Completed".equalsIgnoreCase(assignment.getStatus().trim())) {
-                completedCount++;
-            }
-        }
-        return completedCount;
-    }
-
     private boolean hasText(String value) {
         return value != null && !value.trim().isEmpty();
     }
 
     private boolean isDashboardSection(String section) {
         return "student-profile".equals(section)
-                || "assignment".equals(section)
                 || "projects".equals(section)
                 || "certificates".equals(section)
                 || "report-details".equals(section);
@@ -261,8 +231,7 @@ public class DashboardServlet extends HttpServlet {
                                             List<PlatformCertificate> platformCertificateList,
                                             List<PlatformProjectReport> platformProjectReportList,
                                             List<Achievement> achievementList, List<Hackathon> hackathonList,
-                                            List<Competition> competitionList, List<Assignment> assignmentList,
-                                            int profileCompletion) {
+                                            List<Competition> competitionList, int profileCompletion) {
         List<String[]> rows = new ArrayList<>();
         rows.add(new String[]{"Section", "Record", "Details"});
         rows.add(new String[]{"Student Profile", "Name", user.getFullName()});
@@ -296,14 +265,6 @@ public class DashboardServlet extends HttpServlet {
             if (!skillNames.isEmpty()) {
                 rows.add(new String[]{"Skills", skillGroup.getKey(), String.join(", ", skillNames)});
             }
-        }
-        for (Assignment assignment : assignmentList) {
-            rows.add(new String[]{"Assignments", assignment.getTitle(), joinValues(
-                    labelledValue("Subject", assignment.getSubject()),
-                    labelledValue("Description", assignment.getDescription()),
-                    labelledValue("Status", assignment.getStatus()),
-                    labelledValue("Result", assignment.getRemarks()),
-                    assignment.getCreatedAt() == null ? "" : "Assigned: " + assignment.getCreatedAt())});
         }
         for (Project project : projectList) {
             rows.add(new String[]{"Projects", "Portfolio: " + project.getProjectName(), joinValues(

@@ -681,7 +681,7 @@
         <div class="container">
             <div class="section-header">
                 <h2 class="section-title">How The Internship Works</h2>
-                <p class="section-subtitle">A straightforward four-step learning model designed for college students and recent graduates.</p>
+                <p class="section-subtitle">A straightforward three-step learning model designed for college students and recent graduates.</p>
             </div>
 
             <div class="features-grid">
@@ -703,14 +703,6 @@
 
                 <div class="feature-item">
                     <div class="feature-icon-box">3</div>
-                    <div class="feature-content">
-                        <h4>Complete Practical Assignments</h4>
-                        <p>Submit weekly task milestones, build project modules, and receive feedback on your code and solutions.</p>
-                    </div>
-                </div>
-
-                <div class="feature-item">
-                    <div class="feature-icon-box">4</div>
                     <div class="feature-content">
                         <h4>Earn Verified Certificate</h4>
                         <p>Receive your verifiable internship completion certificate and performance evaluation upon finishing requirements.</p>
@@ -736,14 +728,6 @@
                     <div class="feature-content">
                         <h4>Structured Student Profile</h4>
                         <p>Organize personal info, education records, verified certifications, portfolio projects, and extracurricular activities.</p>
-                    </div>
-                </div>
-
-                <div class="feature-item">
-                    <div class="feature-icon-box">A</div>
-                    <div class="feature-content">
-                        <h4>Assignment Tracking</h4>
-                        <p>View upcoming tasks, deadline notifications, and review mentor feedback directly in your portal Home.</p>
                     </div>
                 </div>
 

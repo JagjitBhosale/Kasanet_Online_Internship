@@ -30,6 +30,10 @@
     boolean backendMode = request.getAttribute("reportRows") != null
             || request.getAttribute("loadError") != null;
     pageContext.setAttribute("backendMode", backendMode);
+    if (!backendMode) {
+        response.sendRedirect(request.getContextPath() + "/admin/test-reports");
+        return;
+    }
 %>
 <!DOCTYPE html>
 <html lang="en">
@@ -91,7 +95,9 @@
         .panel { background: #fff; border: 1px solid var(--border-color); border-radius: 12px; padding: 22px; margin-bottom: 22px; box-shadow: 0 4px 14px #0f172a0a; }
         .filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; align-items: end; }
         label { display: block; font-size: .84rem; font-weight: 600; margin-bottom: 5px; }
-        input[type="text"], select { width: 100%; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 7px; font: inherit; background: #fff; }
+        input[type="text"], input[type="date"], select { width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 7px; color: #1e293b; font: inherit; background: #fff; }
+        input[type="date"] { color-scheme: light; }
+        input:focus, select:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,.14); }
         .btn { display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 7px; padding: 9px 15px; font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; text-decoration: none; gap: 6px; }
         .btn-primary { background: #1d4ed8; color: #fff; }
         .btn-secondary { background: #e0eafe; color: #1e3a8a; }
@@ -114,74 +120,32 @@
             .sidebar-backdrop.show { display: block; }
         }
     </style>
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/student-portal.css?v=admin-shell-20261208">
 </head>
-<body>
-<div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
-<aside class="sidebar" id="sidebar">
-    <div class="sidebar-header">
-        <img src="${pageContext.request.contextPath}/assets/images/logo.png" alt="My Internship Technologies Logo">
-        <div class="sidebar-header-text">
-            <h2>My Internship</h2>
-            <span>Technologies</span>
-        </div>
-    </div>
-    <ul class="sidebar-menu">
-        <li class="sidebar-menu-item">
-            <a href="${pageContext.request.contextPath}/admin" class="sidebar-link">
-                <span class="sidebar-link-content"><span class="sidebar-link-icon">🎓</span><span>Student Details</span></span>
-            </a>
-        </li>
-        <li class="sidebar-menu-item">
-            <a href="${pageContext.request.contextPath}/admin/assignments" class="sidebar-link">
-                <span class="sidebar-link-content"><span class="sidebar-link-icon">📝</span><span>Assignment Management</span></span>
-            </a>
-        </li>
-        <li class="sidebar-menu-item">
-            <a href="${pageContext.request.contextPath}/admin/courses" class="sidebar-link">
-                <span class="sidebar-link-content"><span class="sidebar-link-icon">🎥</span><span>Courses &amp; Lectures</span></span>
-            </a>
-        </li>
-        <li class="sidebar-menu-item">
-            <a href="${pageContext.request.contextPath}/admin/tests" class="sidebar-link">
-                <span class="sidebar-link-content"><span class="sidebar-link-icon">🧪</span><span>Test Series Management</span></span>
-            </a>
-        </li>
-        <li class="sidebar-menu-item">
-            <a href="${pageContext.request.contextPath}/admin/test-reports" class="sidebar-link active" aria-current="page">
-                <span class="sidebar-link-content"><span class="sidebar-link-icon">📊</span><span>Student Test Reports</span></span>
-            </a>
-        </li>
-        <li class="sidebar-menu-item">
-            <a href="${pageContext.request.contextPath}/admin/evaluation-report" class="sidebar-link">
-                <span class="sidebar-link-content"><span class="sidebar-link-icon">📋</span><span>Internship Evaluation Report</span></span>
-            </a>
-        </li>
-        <li class="sidebar-menu-item">
-            <a href="${pageContext.request.contextPath}/admin?tab=offer-letter" class="sidebar-link">
-                <span class="sidebar-link-content"><span class="sidebar-link-icon">📄</span><span>Certification</span></span>
-            </a>
-        </li>
-    </ul>
-</aside>
-
-<div class="main-wrapper" id="mainWrapper">
-<header class="topbar">
-    <div class="topbar-left">
-        <button type="button" class="btn-toggle-sidebar" onclick="toggleSidebar()" title="Toggle Sidebar">☰</button>
-        <div class="portal-breadcrumb">Online Internship Administration / Student Test Reports</div>
-    </div>
-    <div class="topbar-right">
-        <div class="user-pill">
-            <span class="user-avatar">${not empty sessionScope.userName ? sessionScope.userName.substring(0, 1).toUpperCase() : 'A'}</span>
-            <span>${not empty sessionScope.userName ? sessionScope.userName : 'Admin'}</span>
-        </div>
-        <a href="${pageContext.request.contextPath}/" class="nav-btn nav-btn-outline" target="_blank">Public Site</a>
-        <button type="button" class="nav-btn nav-btn-danger" onclick="handleAdminLogout()">Logout</button>
-    </div>
-</header>
+<body class="admin-panel-layout">
+<jsp:include page="/WEB-INF/includes/admin-shell.jsp">
+    <jsp:param name="active" value="test-reports"/>
+    <jsp:param name="title" value="Student Test Reports"/>
+</jsp:include>
 
 <main class="page-content">
 <div class="page-main">
+    <c:url var="exportCsvUrl" value="/admin/test-reports">
+        <c:param name="format" value="csv"/>
+        <c:param name="seriesId" value="${filterSeriesId}"/>
+        <c:param name="resultStatus" value="${filterResultStatus}"/>
+        <c:param name="search" value="${searchQuery}"/>
+        <c:param name="fromDate" value="${fromDateFilter}"/>
+        <c:param name="toDate" value="${toDateFilter}"/>
+    </c:url>
+    <c:url var="exportXlsxUrl" value="/admin/test-reports">
+        <c:param name="format" value="xlsx"/>
+        <c:param name="seriesId" value="${filterSeriesId}"/>
+        <c:param name="resultStatus" value="${filterResultStatus}"/>
+        <c:param name="search" value="${searchQuery}"/>
+        <c:param name="fromDate" value="${fromDateFilter}"/>
+        <c:param name="toDate" value="${toDateFilter}"/>
+    </c:url>
     <div class="header-row">
         <div>
             <h1>Student Test Series Reports</h1>
@@ -189,7 +153,8 @@
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
             <a href="${pageContext.request.contextPath}/admin/tests" class="btn btn-secondary">&larr; Manage Test Series</a>
-            <button type="button" class="btn btn-export" onclick="exportReportsCsv()">Export CSV / Excel</button>
+            <a href="<c:out value='${exportCsvUrl}'/>" class="btn btn-export">Export CSV</a>
+            <a href="<c:out value='${exportXlsxUrl}'/>" class="btn btn-export">Export Excel</a>
         </div>
     </div>
 
@@ -238,7 +203,22 @@
                     </div>
                     <div>
                         <label for="searchInput">Student Name / Email / College</label>
-                        <input type="text" id="searchInput" name="search" placeholder="Search student..." value="<c:out value='${searchQuery}'/>">
+                        <input type="text" id="searchInput" name="search" maxlength="200" placeholder="Search student..." value="<c:out value='${searchQuery}'/>">
+                    </div>
+                    <div>
+                        <label for="fromDate">From date</label>
+                        <input type="date" id="fromDate" name="fromDate" value="<c:out value='${fromDateFilter}'/>">
+                    </div>
+                    <div>
+                        <label for="toDate">To date</label>
+                        <input type="date" id="toDate" name="toDate" value="<c:out value='${toDateFilter}'/>">
+                    </div>
+                    <div>
+                        <label for="pageSize">Rows per page</label>
+                        <select id="pageSize" name="pageSize">
+                            <option value="100" ${pageSize == 100 ? 'selected' : ''}>100</option>
+                            <option value="250" ${pageSize == 250 ? 'selected' : ''}>250</option>
+                        </select>
                     </div>
                     <div style="display:flex;gap:8px;">
                         <button type="submit" class="btn btn-primary">Filter</button>
@@ -297,6 +277,35 @@
                         </div>
                     </c:otherwise>
                 </c:choose>
+                <c:if test="${pageCount > 1}">
+                    <nav aria-label="Report pages" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:18px;">
+                        <c:if test="${currentPage > 1}">
+                            <c:url var="previousReportsUrl" value="/admin/test-reports">
+                                <c:param name="seriesId" value="${filterSeriesId}"/>
+                                <c:param name="resultStatus" value="${filterResultStatus}"/>
+                                <c:param name="search" value="${searchQuery}"/>
+                                <c:param name="fromDate" value="${fromDateFilter}"/>
+                                <c:param name="toDate" value="${toDateFilter}"/>
+                                <c:param name="page" value="${currentPage - 1}"/>
+                                <c:param name="pageSize" value="${pageSize}"/>
+                            </c:url>
+                            <a class="btn btn-secondary" href="<c:out value='${previousReportsUrl}'/>">Previous</a>
+                        </c:if>
+                        <span class="muted">Page <c:out value="${currentPage}"/> of <c:out value="${pageCount}"/> · <c:out value="${totalReports}"/> reports</span>
+                        <c:if test="${currentPage < pageCount}">
+                            <c:url var="nextReportsUrl" value="/admin/test-reports">
+                                <c:param name="seriesId" value="${filterSeriesId}"/>
+                                <c:param name="resultStatus" value="${filterResultStatus}"/>
+                                <c:param name="search" value="${searchQuery}"/>
+                                <c:param name="fromDate" value="${fromDateFilter}"/>
+                                <c:param name="toDate" value="${toDateFilter}"/>
+                                <c:param name="page" value="${currentPage + 1}"/>
+                                <c:param name="pageSize" value="${pageSize}"/>
+                            </c:url>
+                            <a class="btn btn-secondary" href="<c:out value='${nextReportsUrl}'/>">Next</a>
+                        </c:if>
+                    </nav>
+                </c:if>
             </section>
         </c:when>
 

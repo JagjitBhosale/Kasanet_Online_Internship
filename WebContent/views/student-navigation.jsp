@@ -59,11 +59,6 @@
             Profile
         </a>
 
-        <a href="${pageContext.request.contextPath}/assignments"
-           class="student-portal-link${param.active eq 'assignments' ? ' active' : ''}">
-            Assignments
-        </a>
-
         <a href="${pageContext.request.contextPath}/courses"
            class="student-portal-link${param.active eq 'courses' ? ' active' : ''}">
             Video Courses

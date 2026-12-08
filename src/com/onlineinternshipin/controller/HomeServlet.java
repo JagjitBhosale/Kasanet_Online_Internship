@@ -13,7 +13,6 @@ import javax.servlet.http.HttpServletResponse;
 import com.onlineinternshipin.dao.HomeDAO;
 import com.onlineinternshipin.dao.ProfileDAO;
 import com.onlineinternshipin.dao.UserDAO;
-import com.onlineinternshipin.model.HomeStats;
 import com.onlineinternshipin.model.StudentProfile;
 import com.onlineinternshipin.model.User;
 import com.onlineinternshipin.utility.SessionUtil;
@@ -50,22 +49,12 @@ public class HomeServlet extends HttpServlet {
         int completion = profileDAO.calculateProfileCompletion(userId);
         profileDAO.updateProfileCompletion(userId, completion);
 
-        HomeStats stats;
-        try {
-            stats = homeDAO.gethomeStats(userId);
-        } catch (SQLException exception) {
-            LOGGER.log(Level.SEVERE, "Unable to load student dashboard assignment statistics for studentId="
-                    + userId, exception);
-            throw new ServletException("Unable to load student dashboard statistics.", exception);
-        }
         Integer courseCount = null;
         try {
             courseCount = homeDAO.getEnrolledCourseCount(userId);
         } catch (SQLException exception) {
             LOGGER.log(Level.WARNING, "Unable to load enrolled course count for studentId=" + userId, exception);
         }
-        stats.setStudentName(user.getFullName());
-        stats.setProfileCompletion(completion);
         StudentProfile profile = profileDAO.getProfileByUserId(userId);
 
         if (profile == null) {
@@ -74,12 +63,9 @@ public class HomeServlet extends HttpServlet {
         }
         if (profile != null) {
             profile.setProfileCompletion(completion);
-            if (stats != null) {
-                stats.setProfileCompletion(completion);
-            }
         }
 
-        req.setAttribute("stats", stats != null ? stats : new HomeStats());
+        req.setAttribute("profileCompletion", completion);
         req.setAttribute("courseCount", courseCount);
         req.setAttribute("user", user);
         req.setAttribute("profile", profile);

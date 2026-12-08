@@ -1,7 +1,6 @@
 package com.onlineinternshipin.test;
 
 import com.onlineinternshipin.dao.AdminDAO;
-import com.onlineinternshipin.dao.AssignmentDAO;
 import com.onlineinternshipin.dao.CourseDAO;
 import com.onlineinternshipin.dao.EducationDAO;
 import com.onlineinternshipin.dao.EngineeringMarksDAO;
@@ -11,7 +10,6 @@ import com.onlineinternshipin.dao.ProfileDAO;
 import com.onlineinternshipin.dao.SkillDAO;
 import com.onlineinternshipin.dao.StudentDAO;
 import com.onlineinternshipin.dao.VideoAccessLogDAO;
-import com.onlineinternshipin.model.Assignment;
 import com.onlineinternshipin.model.Course;
 import com.onlineinternshipin.model.Education;
 import com.onlineinternshipin.model.EngineeringMarks;
@@ -53,7 +51,6 @@ public class ProductionSchemaIntegrationTest {
         EducationDAO educationDAO = new EducationDAO();
         SkillDAO skillDAO = new SkillDAO();
         EngineeringMarksDAO marksDAO = new EngineeringMarksDAO();
-        AssignmentDAO assignmentDAO = new AssignmentDAO();
         CourseDAO courseDAO = new CourseDAO();
         LectureDAO lectureDAO = new LectureDAO();
         EnrollmentDAO enrollmentDAO = new EnrollmentDAO();
@@ -86,10 +83,7 @@ public class ProductionSchemaIntegrationTest {
             // 5. ENGINEERING YEAR-WISE PERFORMANCE TESTS
             testEngineeringMarksStorage(studentDAO, marksDAO);
 
-            // 6. STUDENT ASSIGNMENT MANAGEMENT TESTS
-            testAssignmentsAndAllocations(studentDAO, assignmentDAO);
-
-            // 7. COURSE, LECTURE, ENROLLMENT & VIDEO ACCESS TESTS
+            // 6. COURSE, LECTURE, ENROLLMENT & VIDEO ACCESS TESTS
             testCoursesLecturesAndStudentProgress(studentDAO, courseDAO, lectureDAO, enrollmentDAO, videoAccessLogDAO);
 
             System.out.println("\n=================================================================");
@@ -123,11 +117,9 @@ public class ProductionSchemaIntegrationTest {
             stmt.executeUpdate("DELETE FROM `video_access_logs` WHERE user_id IN (SELECT id FROM `student` WHERE email LIKE '%@testsuite.com')");
             stmt.executeUpdate("DELETE FROM `lecture_progress` WHERE user_id IN (SELECT id FROM `student` WHERE email LIKE '%@testsuite.com')");
             stmt.executeUpdate("DELETE FROM `enrollments` WHERE user_id IN (SELECT id FROM `student` WHERE email LIKE '%@testsuite.com')");
-            stmt.executeUpdate("DELETE FROM `student_assignment_data` WHERE student_id IN (SELECT id FROM `student` WHERE email LIKE '%@testsuite.com')");
             stmt.executeUpdate("DELETE FROM `engineering_year_marks` WHERE user_id IN (SELECT id FROM `student` WHERE email LIKE '%@testsuite.com')");
             stmt.executeUpdate("DELETE FROM `student` WHERE email LIKE '%@testsuite.com'");
             stmt.executeUpdate("DELETE FROM `courses` WHERE slug LIKE 'test-%'");
-            stmt.executeUpdate("DELETE FROM `assignment` WHERE assignment_code LIKE 'TEST-%'");
         } catch (Exception ignored) {}
     }
 
@@ -541,46 +533,7 @@ public class ProductionSchemaIntegrationTest {
     }
 
     // -------------------------------------------------------------------------
-    // 6. Student Assignment Management Tests
-    // -------------------------------------------------------------------------
-    private static void testAssignmentsAndAllocations(StudentDAO studentDAO, AssignmentDAO assignmentDAO) throws Exception {
-        Student s = studentDAO.getStudentByEmail("aarav.patel@testsuite.com");
-        assertTrue("Assignment Test - Student Exists", s != null && s.getId() > 0, "Test student must exist");
-
-        // 1. Create a Master Assignment
-        Assignment a = new Assignment();
-        a.setSubject("Java Enterprise");
-        a.setTitle("Module 1 Practice Assignment");
-        a.setAssignmentNumber("TEST-JAVA-001");
-        a.setDescription("Create a complete MVC servlet workflow with database persistence.");
-        a.setInstructionsText("Submit your source zip file before the due date.");
-        a.setDueDate(java.sql.Date.valueOf("2026-12-31"));
-        a.setTotalMarks(100);
-        a.setActive(true);
-
-        int assignmentId = assignmentDAO.createAssignmentAndDistribute(
-                a, "selected", Arrays.asList(s.getId()));
-        assertTrue("Assignment Test - Master Created and Distributed", assignmentId > 0, "Master assignment created");
-
-        // 2. Fetch Assignments For Student
-        List<Assignment> studentAssignments = assignmentDAO.getAssignmentsForStudent(s.getId());
-        assertTrue("Assignment Test - Student Has 1 Assignment", studentAssignments != null && !studentAssignments.isEmpty(),
-                "Student should have received distributed assignment");
-
-        Assignment studentAssignment = studentAssignments.get(0);
-        assertTrue("Assignment Test - Status is Assigned", "Assigned".equalsIgnoreCase(studentAssignment.getStatus()),
-                "Initial assignment status must be Assigned");
-        assertTrue("Assignment Test - Code Aligned", "TEST-JAVA-001".equals(studentAssignment.getAssignmentNumber())
-                || "TEST-JAVA-001".equals(studentAssignment.getAssignmentReference()), "Assignment code matches");
-
-        // 3. Update Student Assignment Status to Completed
-        boolean updated = assignmentDAO.updateStudentAssignmentStatus(
-                studentAssignment.getStudentAssignmentId(), s.getId(), "Assigned", "Completed");
-        assertTrue("Assignment Test - Status Transition to Completed", updated, "Status updated to Completed");
-    }
-
-    // -------------------------------------------------------------------------
-    // 7. Course, Lecture, Enrollment & Video Access Tests
+    // 6. Course, Lecture, Enrollment & Video Access Tests
     // -------------------------------------------------------------------------
     private static void testCoursesLecturesAndStudentProgress(StudentDAO studentDAO, CourseDAO courseDAO,
                                                              LectureDAO lectureDAO, EnrollmentDAO enrollmentDAO,

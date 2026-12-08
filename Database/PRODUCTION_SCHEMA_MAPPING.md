@@ -198,7 +198,7 @@ Student (extends User)
 
 ### Dashboard data sources
 - Student identity, profile, education, skills, portfolio projects, certifications, and achievements are read from the production `student` row and its existing columns.
-- Student assignments are read from `student_assignment_data` using `student_id`; detail reads are scoped by both `student_assignment_id` and the signed-in student's `student.id`.
+- Assignment tables and their student foreign-key relationships remain in the database, but the Assignment application module and its runtime reads have been removed. No current servlet or DAO consumes these records.
 - Project reports reuse `student.Projectname`, `student.projectdetails`, and the existing project-planning and knowledge columns (`pdomain` through `knowledge_postimpl`). The schema supports one current report per student; no duplicate project-report table is required.
 - Platform exam results require exam name, numeric score, and achievement date, none of which are available in the legacy `certificate` table (it stores certificate PDF bytes). Apply `V003__create_platform_certificates.sql`; its `user_id` foreign key targets production `student.id`.
 
@@ -239,10 +239,12 @@ Student (extends User)
 
 ---
 
-## 6. Student Assignment Management Architecture
+## 6. Legacy Assignment Schema (Retained; Application Module Removed)
 
-### 6.1 Assignment Master Table: `assignment`
-Stores administrative assignment definitions created by instructors/administrators.
+These tables and records are retained for existing database data. They are no longer exposed through student/admin pages, controllers, DAOs, or routes. V004 and V005 remain historical migrations; do not drop these tables or delete existing rows as part of removing the application module.
+
+### 6.1 Legacy Assignment Master Table: `assignment`
+Stores historical assignment definitions.
 
 | Column Name | SQL Data Type | Nullable | Default | Business Purpose / Mapping |
 |---|---|---|---|---|
@@ -258,8 +260,8 @@ Stores administrative assignment definitions created by instructors/administrato
 | `is_active` | `TINYINT(1)` | NO | 1 | Visibility flag for student dashboard (`isActive`) |
 | `create_date` | `DATE` | NO | CURRENT_DATE | Assignment creation date (`createdAt`) |
 
-### 6.2 Student Assignment Allocation Table: `student_assignment_data`
-Tracks individual student assignment allocations, statuses, submissions, and grading.
+### 6.2 Legacy Student Allocation Table: `student_assignment_data`
+Stores historical student allocation, submission, and grading fields.
 
 | Column Name | SQL Data Type | Nullable | Constraints & Relational Mapping |
 |---|---|---|---|
@@ -371,6 +373,8 @@ Audit trail and security rate limiter logging video streaming access per student
 ---
 
 ## 8. Relational Foreign Key Integrity Matrix
+
+The assignment relationships below are database-only legacy relationships. Their constraints and existing rows are intentionally unchanged.
 
 | Dependent Table | FK Column | Referenced Parent Table | Parent PK Column | On Delete Action | On Update Action |
 |---|---|---|---|---|---|

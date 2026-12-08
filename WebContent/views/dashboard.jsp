@@ -1,6 +1,5 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
-<%@ taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
 <%
     if (request.getAttribute("activeSection") == null) {
         response.sendRedirect(request.getContextPath() + "/dashboard");
@@ -104,8 +103,6 @@
         .button { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 10px 16px; border: 0; border-radius: 7px; color: #fff; background: #1d4ed8; font-weight: 700; text-decoration: none; cursor: pointer; }
         .button:hover { background: #1e40af; }
         .button[hidden] { display: none; }
-        .assignment-view-button { gap: 8px; margin-top: 8px; }
-        .assignment-view-button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
         .button-secondary { margin-left: 8px; border: 1px solid #cbd5e1; color: #1e3a8a; background: #fff; }
         .empty { padding: 14px 16px; border: 1px solid #d9e3f2; border-radius: 10px; color: #334155; background: #f5f8ff; font-size: 15px; line-height: 1.6; }
         .report-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
@@ -142,7 +139,6 @@
         <aside class="sidebar" id="dashboardSidebar" aria-label="Dashboard sections">
             <h2 class="sidebar-title">My Dashboard</h2>
             <a href="${pageContext.request.contextPath}/dashboard?section=student-profile" class="section-link ${selectedSection eq 'student-profile' ? 'active' : ''}" aria-current="${selectedSection eq 'student-profile' ? 'page' : 'false'}">Student Profile</a>
-            <a href="${pageContext.request.contextPath}/dashboard?section=assignment" class="section-link ${selectedSection eq 'assignment' ? 'active' : ''}" aria-current="${selectedSection eq 'assignment' ? 'page' : 'false'}">Assignment Details</a>
             <a href="${pageContext.request.contextPath}/dashboard?section=projects" class="section-link ${selectedSection eq 'projects' ? 'active' : ''}" aria-current="${selectedSection eq 'projects' ? 'page' : 'false'}">Project</a>
             <a href="${pageContext.request.contextPath}/dashboard?section=certificates" class="section-link ${selectedSection eq 'certificates' ? 'active' : ''}" aria-current="${selectedSection eq 'certificates' ? 'page' : 'false'}">Global Certification</a>
             <a href="${pageContext.request.contextPath}/dashboard?section=report-details" class="section-link ${selectedSection eq 'report-details' ? 'active' : ''}" aria-current="${selectedSection eq 'report-details' ? 'page' : 'false'}">Report</a>
@@ -299,34 +295,6 @@
                     <c:otherwise><p class="empty">No additional activities or achievements have been saved yet.</p></c:otherwise>
                 </c:choose>
                 </div>
-            </section>
-            </c:if>
-
-            <c:if test="${selectedSection eq 'assignment'}">
-            <section class="panel">
-                <h2>Assignment Details</h2>
-                <p class="intro">Review assignments assigned specifically to your account.</p>
-                <p class="intro">Assigned: <strong><c:out value="${assignedAssignmentCount}"/></strong>
-                    &middot; Completed: <strong><c:out value="${completedAssignmentCount}"/></strong>
-                    &middot; Pending: <strong><c:out value="${pendingAssignmentCount}"/></strong>
-                    &middot; Completion: <strong><c:out value="${assignmentCompletionPercent}"/>%</strong></p>
-                <c:choose>
-                    <c:when test="${not empty assignmentList}">
-                        <div class="record-list">
-                            <c:forEach var="assignment" items="${assignmentList}">
-                                <article class="record">
-                                    <strong><c:out value="${assignment.title}"/></strong>
-                                    <p><c:if test="${not empty assignment.subject}"><c:out value="${assignment.subject}"/> · </c:if><c:out value="${assignment.description}"/></p>
-                                    <p><c:if test="${not empty assignment.status}">Status: <c:out value="${assignment.status}"/> · </c:if><c:if test="${not empty assignment.createdAt}">Assigned: <fmt:formatDate value="${assignment.createdAt}" pattern="dd MMM yyyy"/></c:if></p>
-                                    <a class="button assignment-view-button" href="${pageContext.request.contextPath}/assignment-details?studentAssignmentId=${assignment.studentAssignmentId}">
-                                        View full assignment and instructions <span aria-hidden="true">&rarr;</span>
-                                    </a>
-                                </article>
-                            </c:forEach>
-                        </div>
-                    </c:when>
-                    <c:otherwise><p class="empty">No assignments have been assigned to you yet.</p></c:otherwise>
-                </c:choose>
             </section>
             </c:if>
 

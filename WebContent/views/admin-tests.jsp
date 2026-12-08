@@ -11,6 +11,7 @@
     - seriesList       : List<TestSeries> (all series with questionCount)
     - selectedSeries   : TestSeries (currently active series)
     - selectedSeriesId : Integer
+    - questionBanks    : Map<Integer, List<TestQuestion>> (all certification question banks)
     - questionList     : List<TestQuestion> (questions for selectedSeriesId)
     - csrfToken        : String (SessionUtil.getOrCreateCsrfToken(request))
   Optional Attributes:
@@ -25,12 +26,12 @@
                                    passingPercentage, questionsPerExam, description, isPublished
     2. action="toggleSeries"    -> testSeriesId, published ("true"|"false")
     3. action="updatePassing"   -> testSeriesId, passingPercentage
-    4. action="saveQuestion"    -> testSeriesId, questionId (0 for add), questionText,
-                                   option1..option4 (required), option5 (optional),
-                                   correctOption ("1".."5"; validate option5 present if "5")
-    5. action="deleteQuestion"  -> testSeriesId, questionId
-    6. action="resetQuestions"  -> testSeriesId (clears all questions for selected series)
-    7. action="importQuestions" -> multipart/form-data: testSeriesId, questionsFile (.csv/.xlsx)
+    4. action="saveQuestion"    -> testSeriesId, questionId, questionType, questionText, typed builder fields;
+                                   the servlet constructs separate display data and answer-key JSON.
+    5. action="toggleQuestion"  -> testSeriesId, questionId, active
+    6. action="deleteQuestion"  -> testSeriesId, questionId
+    7. action="resetQuestions"  -> testSeriesId (clears all questions for selected series)
+    8. Question authoring is manual only; bulk question import is not supported.
 ================================================================================
 --%>
 <%
@@ -40,6 +41,10 @@
     boolean backendMode = request.getAttribute("seriesList") != null
             || request.getAttribute("loadError") != null;
     pageContext.setAttribute("backendMode", backendMode);
+    if (!backendMode) {
+        response.sendRedirect(request.getContextPath() + "/admin/tests");
+        return;
+    }
 %>
 <!DOCTYPE html>
 <html lang="en">
@@ -99,7 +104,6 @@
         .notice { border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; font-weight: 500; }
         .notice.success { color: #065f46; background: #ecfdf5; border: 1px solid #a7f3d0; }
         .notice.error { color: #991b1b; background: #fef2f2; border: 1px solid #fecaca; }
-        .notice.preview { color: #1e40af; background: #eff6ff; border: 1px solid #bfdbfe; font-size: .9rem; }
         .table-wrap { overflow-x: auto; }
         table { width: 100%; border-collapse: collapse; min-width: 780px; }
         th, td { text-align: left; padding: 11px 10px; border-bottom: 1px solid #e2e8f0; vertical-align: top; font-size: .88rem; }
@@ -107,9 +111,10 @@
         .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
         .full { grid-column: 1 / -1; }
         label { display: block; font-size: .88rem; font-weight: 600; margin-bottom: 5px; }
-        input[type="text"], input[type="number"], input[type="file"], textarea, select {
+        input[type="text"], input[type="search"], input[type="number"], input[type="file"], textarea, select {
             width: 100%; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 7px; font: inherit; background: #fff;
         }
+        input:focus, textarea:focus, select:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,.14); }
         textarea { min-height: 110px; resize: vertical; }
         .check-inline { display: flex; align-items: center; gap: 8px; font-weight: 600; }
         .check-inline input { width: auto; }
@@ -129,10 +134,46 @@
         .badge-pub { background: #dbeafe; color: #1e40af; }
         .badge-draft { background: #f1f5f9; color: #475569; }
         .selected-row { background: #eff6ff; }
+        .question-bank-filter-grid { display: grid; grid-template-columns: minmax(260px, 1.6fr) repeat(2, minmax(180px, 1fr)); gap: 14px; align-items: end; padding: 16px; margin-bottom: 16px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; }
+        .question-bank-filter-grid label { display: block; margin-bottom: 6px; color: #334155; font-size: .82rem; font-weight: 700; }
+        .question-bank-filter-grid input[type="search"],
+        .question-bank-filter-grid select { min-height: 44px; border-radius: 8px; background: #fff; }
+        .question-bank-filter-grid input[type="search"]::placeholder { color: #94a3b8; }
+        .question-bank-list { display: grid; gap: 12px; }
+        .question-bank-accordion { overflow: hidden; border: 1px solid #dbe3ee; border-radius: 10px; background: #fff; }
+        .question-bank-accordion[open] { border-color: #bfdbfe; box-shadow: 0 4px 14px rgba(15,23,42,.05); }
+        .question-bank-summary { display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 14px 18px; list-style: none; cursor: pointer; }
+        .question-bank-summary::-webkit-details-marker { display: none; }
+        .question-bank-summary:hover { background: #f8fafc; }
+        .question-bank-summary::after { display: grid; width: 28px; height: 28px; flex: 0 0 28px; place-items: center; border: 1px solid #cbd5e1; border-radius: 50%; color: #1e3a8a; background: #fff; content: "+"; font-size: 1.1rem; font-weight: 700; }
+        .question-bank-accordion[open] .question-bank-summary::after { content: "-"; }
+        .question-bank-summary-main { display: grid; min-width: 0; gap: 2px; margin-right: auto; }
+        .question-bank-title { color: #0f172a; font-size: .98rem; font-weight: 700; }
+        .question-bank-code { color: #64748b; font-size: .8rem; }
+        .question-bank-count { flex: 0 0 auto; padding: 4px 10px; border-radius: 999px; color: #1e40af; background: #dbeafe; font-size: .78rem; font-weight: 700; }
+        .question-bank-content { padding: 16px; border-top: 1px solid #e2e8f0; }
+        .question-bank-content .header-row { margin-bottom: 12px; }
+        .question-bank-empty { padding: 14px; border-radius: 8px; color: #64748b; background: #f8fafc; font-size: .9rem; }
+        .question-filter-empty td { padding: 16px; color: #64748b; text-align: center; }
         .option-preview-list { list-style: none; display: grid; gap: 4px; margin-top: 8px; }
         .option-preview-list li { padding: 4px 8px; border-radius: 5px; background: #f8fafc; font-size: .84rem; }
         .option-preview-list li.is-correct { background: #dcfce7; color: #166534; font-weight: 700; }
         .hint { font-size: .82rem; color: #64748b; margin-top: 4px; }
+        .typed-hint { padding: 12px; border-radius: 8px; background: #f8fafc; color: #475569; font-size: .84rem; }
+        .question-image-preview { max-width: 220px; max-height: 160px; object-fit: contain; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; }
+        .builder-section { padding: 14px; margin-bottom: 14px; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; }
+        .builder-section h3 { margin-bottom: 10px; font-size: 1rem; }
+        .builder-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 10px; padding: 10px 0; border-bottom: 1px solid #e2e8f0; }
+        .builder-row:last-child { border-bottom: 0; }
+        .builder-row label { margin-bottom: 4px; }
+        .builder-row-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+        .builder-row-actions button { padding: 6px 9px; border: 1px solid #cbd5e1; border-radius: 6px; color: #334155; background: #fff; cursor: pointer; }
+        .builder-choice { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+        .builder-choice input[type="text"] { flex: 1; }
+        .builder-preview-actions { margin-top: 12px; }
+        .question-preview { margin-top: 12px; padding: 14px; border: 1px solid #bfdbfe; border-radius: 8px; background: #eff6ff; }
+        .question-preview p { margin: 5px 0; white-space: pre-wrap; }
+        .builder-radio-label { display: flex; align-items: center; gap: 6px; font-size: .8rem; }
         .sidebar-backdrop { display: none; }
         @media (max-width: 992px) {
             .sidebar { transform: translateX(-260px); }
@@ -144,80 +185,26 @@
         @media (max-width: 680px) {
             .form-grid { grid-template-columns: 1fr; }
             .full { grid-column: auto; }
+            .builder-row { grid-template-columns: 1fr; }
+            .question-bank-filter-grid { grid-template-columns: 1fr; }
+            .question-bank-summary { flex-wrap: wrap; padding: 13px 14px; }
+            .question-bank-count { order: 2; }
         }
     </style>
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/student-portal.css?v=admin-shell-20261208">
 </head>
-<body>
-<div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
-<aside class="sidebar" id="sidebar">
-    <div class="sidebar-header">
-        <img src="${pageContext.request.contextPath}/assets/images/logo.png" alt="My Internship Technologies Logo">
-        <div class="sidebar-header-text">
-            <h2>My Internship</h2>
-            <span>Technologies</span>
-        </div>
-    </div>
-    <ul class="sidebar-menu">
-        <li class="sidebar-menu-item">
-            <a href="${pageContext.request.contextPath}/admin" class="sidebar-link">
-                <span class="sidebar-link-content"><span class="sidebar-link-icon">🎓</span><span>Student Details</span></span>
-            </a>
-        </li>
-        <li class="sidebar-menu-item">
-            <a href="${pageContext.request.contextPath}/admin/assignments" class="sidebar-link">
-                <span class="sidebar-link-content"><span class="sidebar-link-icon">📝</span><span>Assignment Management</span></span>
-            </a>
-        </li>
-        <li class="sidebar-menu-item">
-            <a href="${pageContext.request.contextPath}/admin/courses" class="sidebar-link">
-                <span class="sidebar-link-content"><span class="sidebar-link-icon">🎥</span><span>Courses &amp; Lectures</span></span>
-            </a>
-        </li>
-        <li class="sidebar-menu-item">
-            <a href="${pageContext.request.contextPath}/admin/tests" class="sidebar-link active" aria-current="page">
-                <span class="sidebar-link-content"><span class="sidebar-link-icon">🧪</span><span>Test Series Management</span></span>
-            </a>
-        </li>
-        <li class="sidebar-menu-item">
-            <a href="${pageContext.request.contextPath}/admin/test-reports" class="sidebar-link">
-                <span class="sidebar-link-content"><span class="sidebar-link-icon">📊</span><span>Student Test Reports</span></span>
-            </a>
-        </li>
-        <li class="sidebar-menu-item">
-            <a href="${pageContext.request.contextPath}/admin/evaluation-report" class="sidebar-link">
-                <span class="sidebar-link-content"><span class="sidebar-link-icon">📋</span><span>Internship Evaluation Report</span></span>
-            </a>
-        </li>
-        <li class="sidebar-menu-item">
-            <a href="${pageContext.request.contextPath}/admin?tab=offer-letter" class="sidebar-link">
-                <span class="sidebar-link-content"><span class="sidebar-link-icon">📄</span><span>Certification</span></span>
-            </a>
-        </li>
-    </ul>
-</aside>
-
-<div class="main-wrapper" id="mainWrapper">
-<header class="topbar">
-    <div class="topbar-left">
-        <button type="button" class="btn-toggle-sidebar" onclick="toggleSidebar()" title="Toggle Sidebar">☰</button>
-        <div class="portal-breadcrumb">Online Internship Administration / Test Series Management</div>
-    </div>
-    <div class="topbar-right">
-        <div class="user-pill">
-            <span class="user-avatar">${not empty sessionScope.userName ? sessionScope.userName.substring(0, 1).toUpperCase() : 'A'}</span>
-            <span>${not empty sessionScope.userName ? sessionScope.userName : 'Admin'}</span>
-        </div>
-        <a href="${pageContext.request.contextPath}/" class="nav-btn nav-btn-outline" target="_blank">Public Site</a>
-        <button type="button" class="nav-btn nav-btn-danger" onclick="handleAdminLogout()">Logout</button>
-    </div>
-</header>
+<body class="admin-panel-layout">
+<jsp:include page="/WEB-INF/includes/admin-shell.jsp">
+    <jsp:param name="active" value="tests"/>
+    <jsp:param name="title" value="Test Series Management"/>
+</jsp:include>
 
 <main class="page-content">
 <div class="page-main">
     <div class="header-row">
         <div>
             <h1>Test Series &amp; Question Bank Management</h1>
-            <p class="muted">Configure certification test series, passing percentages, and separate question banks (40 questions required per exam).</p>
+            <p class="muted">Configure certification test series, passing percentages, question counts, and separate question banks.</p>
         </div>
         <div class="actions">
             <a href="${pageContext.request.contextPath}/admin/test-reports" class="btn btn-secondary">View Student Test Reports &rarr;</a>
@@ -331,8 +318,9 @@
                         </div>
                         <div>
                             <label for="seriesQCount">Questions Per Exam *</label>
-                            <input type="number" id="seriesQCount" name="questionsPerExam" min="40" max="200" step="1" required
+                            <input type="number" id="seriesQCount" name="questionsPerExam" min="1" step="1" required
                                    value="<c:out value='${not empty editSeries ? editSeries.questionsPerExam : 40}'/>">
+                            <p class="hint">Default is 40. Each question adds one minute to the exam timer.</p>
                         </div>
                         <div class="full">
                             <label for="seriesDesc">Description</label>
@@ -340,7 +328,7 @@
                         </div>
                         <div class="full check-inline">
                             <input type="checkbox" id="seriesPub" name="isPublished" value="true"
-                                   <c:if test="${empty editSeries || editSeries.published}">checked</c:if>>
+                                   <c:if test="${not empty editSeries and editSeries.published}">checked</c:if>>
                             <label for="seriesPub" style="margin:0;">Published (visible to students)</label>
                         </div>
                     </div>
@@ -383,7 +371,8 @@
                     </div>
                 </div>
 
-                <form id="questionForm" method="post" action="${pageContext.request.contextPath}/admin/tests" onsubmit="return validateQuestionForm();">
+                <form id="questionForm" method="post" action="${pageContext.request.contextPath}/admin/tests"
+                      enctype="multipart/form-data" onsubmit="return validateQuestionForm();">
                     <input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}'/>">
                     <input type="hidden" name="action" value="saveQuestion">
                     <input type="hidden" name="questionId" value="${not empty editQuestion ? editQuestion.questionId : 0}">
@@ -400,45 +389,67 @@
                             </select>
                         </div>
                         <div class="full">
+                            <label for="questionType">Question Type *</label>
+                            <select id="questionType" name="questionType" required>
+                                <option value="SINGLE_MCQ" ${empty editQuestion or editQuestion.questionType == 'SINGLE_MCQ' ? 'selected' : ''}>Single-answer MCQ</option>
+                                <option value="MULTI_MCQ" ${not empty editQuestion and editQuestion.questionType == 'MULTI_MCQ' ? 'selected' : ''}>Multiple-answer MCQ</option>
+                                <option value="YES_NO" ${not empty editQuestion and editQuestion.questionType == 'YES_NO' ? 'selected' : ''}>Multiple Yes / No statements</option>
+                                <option value="TRUE_FALSE" ${not empty editQuestion and editQuestion.questionType == 'TRUE_FALSE' ? 'selected' : ''}>Multiple True / False statements</option>
+                                <option value="MATCH" ${not empty editQuestion and editQuestion.questionType == 'MATCH' ? 'selected' : ''}>Match the following</option>
+                                <option value="DROPDOWN" ${not empty editQuestion and editQuestion.questionType == 'DROPDOWN' ? 'selected' : ''}>Dropdown / fill-in-the-blank</option>
+                                <option value="SENTENCE_COMPLETION" ${not empty editQuestion and editQuestion.questionType == 'SENTENCE_COMPLETION' ? 'selected' : ''}>Sentence completion</option>
+                                <option value="IMAGE_BASED" ${not empty editQuestion and editQuestion.questionType == 'IMAGE_BASED' ? 'selected' : ''}>Image-based question</option>
+                            </select>
+                        </div>
+                        <div class="full">
                             <label for="qText">Question (Unlimited length) *</label>
                             <textarea id="qText" name="questionText" required placeholder="Enter the full question text..."><c:out value="${editQuestion.questionText}"/></textarea>
                         </div>
-                        <div>
-                            <label for="opt1">Option 1 *</label>
-                            <input type="text" id="opt1" name="option1" required value="<c:out value='${editQuestion.option1}'/>">
+                        <div class="full question-builder">
+                            <input type="hidden" id="questionDataSeed"
+                                   value="<c:out value='${editQuestion.questionDataJson}'/>">
+                            <input type="hidden" id="answerKeySeed"
+                                   value="<c:out value='${editQuestion.answerKeyJson}'/>">
+                            <div id="imageResponseTypeWrap" class="builder-section" hidden>
+                                <label for="imageResponseType">Image question response type *</label>
+                                <select id="imageResponseType" name="imageResponseType">
+                                    <option value="SINGLE_MCQ">Single-answer MCQ</option>
+                                    <option value="MULTI_MCQ">Multiple-answer MCQ</option>
+                                    <option value="YES_NO">Multiple Yes / No statements</option>
+                                    <option value="TRUE_FALSE">Multiple True / False statements</option>
+                                    <option value="MATCH">Match the following</option>
+                                    <option value="DROPDOWN">Dropdown</option>
+                                    <option value="SENTENCE_COMPLETION">Sentence completion</option>
+                                </select>
+                            </div>
+                            <div id="questionComponents"></div>
+                            <div class="actions builder-preview-actions">
+                                <button type="button" class="btn btn-secondary" id="previewQuestionBtn">Preview Question</button>
+                            </div>
+                            <div id="questionPreview" class="question-preview" hidden aria-live="polite"></div>
                         </div>
-                        <div>
-                            <label for="opt2">Option 2 *</label>
-                            <input type="text" id="opt2" name="option2" required value="<c:out value='${editQuestion.option2}'/>">
-                        </div>
-                        <div>
-                            <label for="opt3">Option 3 *</label>
-                            <input type="text" id="opt3" name="option3" required value="<c:out value='${editQuestion.option3}'/>">
-                        </div>
-                        <div>
-                            <label for="opt4">Option 4 *</label>
-                            <input type="text" id="opt4" name="option4" required value="<c:out value='${editQuestion.option4}'/>">
-                        </div>
-                        <div>
-                            <label for="opt5">Option 5 (Optional for 4-option MCQs)</label>
-                            <input type="text" id="opt5" name="option5" value="<c:out value='${editQuestion.option5}'/>">
-                        </div>
-                        <div>
-                            <label for="correctOpt">Correct Answer (1-5) *</label>
-                            <select id="correctOpt" name="correctOption" required>
-                                <option value="">-- Select Correct Option --</option>
-                                <option value="1" ${editQuestion.correctOption == 1 ? 'selected' : ''}>Option 1</option>
-                                <option value="2" ${editQuestion.correctOption == 2 ? 'selected' : ''}>Option 2</option>
-                                <option value="3" ${editQuestion.correctOption == 3 ? 'selected' : ''}>Option 3</option>
-                                <option value="4" ${editQuestion.correctOption == 4 ? 'selected' : ''}>Option 4</option>
-                                <option value="5" ${editQuestion.correctOption == 5 ? 'selected' : ''}>Option 5</option>
-                            </select>
+                        <div class="full image-upload-field">
+                            <label for="questionImage">Question image (PNG, JPEG, or GIF; optional when an image is already attached)</label>
+                            <input type="file" id="questionImage" name="questionImage" accept="image/png,image/jpeg,image/gif">
+                            <p class="hint">Images are stored as managed assets, never as client-controlled file paths.</p>
+                            <c:forEach items="${editQuestion.media}" var="editMedia">
+                                <div style="display:inline-grid;gap:6px;margin:8px 10px 0 0;">
+                                    <img class="question-image-preview"
+                                         src="${pageContext.request.contextPath}/test-media?id=${editMedia.mediaAssetId}"
+                                         alt="Existing question image">
+                                    <label class="check-inline">
+                                        <input type="checkbox" name="removeMediaId" value="${editMedia.mediaAssetId}">
+                                        Remove this image
+                                    </label>
+                                </div>
+                            </c:forEach>
                         </div>
                     </div>
                     <div class="actions" style="margin-top:16px;">
-                        <button type="submit" class="btn btn-primary">
+                        <button type="submit" class="btn btn-primary" name="addAnother" value="false">
                             <c:choose><c:when test="${not empty editQuestion}">Update Question</c:when><c:otherwise>Save Question</c:otherwise></c:choose>
                         </button>
+                        <button type="submit" class="btn btn-secondary" name="addAnother" value="true">Save and Add Another</button>
                         <button type="button" class="btn btn-secondary" onclick="resetQuestionForm()">Reset Form</button>
                         <c:if test="${not empty editQuestion}">
                             <a href="${pageContext.request.contextPath}/admin/tests?seriesId=${selectedSeriesId}" class="btn btn-secondary">Cancel Edit</a>
@@ -446,90 +457,162 @@
                     </div>
                 </form>
 
-                <div style="margin-top:24px;padding-top:20px;border-top:1px solid #e2e8f0;">
-                    <h3 style="font-size:1rem;margin-bottom:8px;">Bulk Import Questions (.xlsx, .xls, or .csv)</h3>
-                    <p class="hint" style="margin-bottom:10px;">
-                        Columns supported: <code>question, option1, option2, option3, option4, option5 (optional), correct (1-5 or A-E)</code>.
-                    </p>
-                    <form method="post" action="${pageContext.request.contextPath}/admin/tests" enctype="multipart/form-data"
-                          style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-                        <input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}'/>">
-                        <input type="hidden" name="action" value="importQuestions">
-                        <input type="hidden" name="testSeriesId" value="${selectedSeriesId}">
-                        <input type="file" name="questionsFile" accept=".csv,.xlsx,.xls" required style="max-width:340px;">
-                        <button type="submit" class="btn btn-secondary">Import into <c:out value="${selectedSeries.shortName}"/></button>
-                    </form>
-                </div>
             </section>
 
-            <section class="panel">
+            <section class="panel" id="questionBankSection">
                 <div class="header-row">
                     <div>
-                        <h2>Question Bank: <c:out value="${selectedSeries.title}"/> (<c:out value="${questionList.size()}"/>)</h2>
-                        <p class="muted">Questions are stored separately per certification.</p>
+                        <h2>Question Banks by Certification</h2>
+                        <p class="muted">Expand a certification to view and manage its saved questions.</p>
                     </div>
-                    <c:if test="${not empty questionList}">
-                        <form method="post" action="${pageContext.request.contextPath}/admin/tests"
-                              onsubmit="return confirm('Reset ALL questions in ${selectedSeries.shortName}? This will clear the entire question bank for this certification.');">
-                            <input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}'/>">
-                            <input type="hidden" name="action" value="resetQuestions">
-                            <input type="hidden" name="testSeriesId" value="${selectedSeriesId}">
-                            <button type="submit" class="btn btn-danger">Reset Question Bank</button>
-                        </form>
-                    </c:if>
                 </div>
 
-                <c:choose>
-                    <c:when test="${empty questionList}">
-                        <p class="muted">No questions added yet for <c:out value="${selectedSeries.shortName}"/>. Add at least 40 questions to enable student exams.</p>
-                    </c:when>
-                    <c:otherwise>
-                        <div class="table-wrap">
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th style="width:70px;">#</th>
-                                        <th>Question &amp; Options</th>
-                                        <th style="width:165px;">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <c:forEach items="${questionList}" var="q" varStatus="st">
-                                        <tr>
-                                            <td><strong>Q<c:out value="${st.count}"/></strong><br><span class="muted">ID ${q.questionId}</span></td>
-                                            <td>
-                                                <div style="white-space:pre-wrap;font-weight:600;color:#0f172a;"><c:out value="${q.questionText}"/></div>
-                                                <ul class="option-preview-list">
-                                                    <li class="${q.correctOption == 1 ? 'is-correct' : ''}">1. <c:out value="${q.option1}"/></li>
-                                                    <li class="${q.correctOption == 2 ? 'is-correct' : ''}">2. <c:out value="${q.option2}"/></li>
-                                                    <li class="${q.correctOption == 3 ? 'is-correct' : ''}">3. <c:out value="${q.option3}"/></li>
-                                                    <li class="${q.correctOption == 4 ? 'is-correct' : ''}">4. <c:out value="${q.option4}"/></li>
-                                                    <c:if test="${not empty q.option5}">
-                                                        <li class="${q.correctOption == 5 ? 'is-correct' : ''}">5. <c:out value="${q.option5}"/></li>
-                                                    </c:if>
-                                                </ul>
-                                            </td>
-                                            <td>
-                                                <div class="actions">
-                                                    <a href="${pageContext.request.contextPath}/admin/tests?seriesId=${selectedSeriesId}&amp;editQuestionId=${q.questionId}#questionBankSection"
-                                                       class="btn btn-sm btn-secondary">Edit</a>
-                                                    <form method="post" action="${pageContext.request.contextPath}/admin/tests"
-                                                          onsubmit="return confirm('Delete Question ID #${q.questionId}?');">
-                                                        <input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}'/>">
-                                                        <input type="hidden" name="action" value="deleteQuestion">
-                                                        <input type="hidden" name="testSeriesId" value="${selectedSeriesId}">
-                                                        <input type="hidden" name="questionId" value="${q.questionId}">
-                                                        <button type="submit" class="btn btn-sm btn-danger">Delete</button>
-                                                    </form>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    </c:forEach>
-                                </tbody>
-                            </table>
-                        </div>
-                    </c:otherwise>
-                </c:choose>
+                <div class="question-bank-filter-grid">
+                    <div>
+                        <label for="questionSearch">Search question text</label>
+                        <input type="search" id="questionSearch" placeholder="Search questions...">
+                    </div>
+                    <div>
+                        <label for="questionTypeFilter">Question type</label>
+                        <select id="questionTypeFilter">
+                            <option value="">All types</option>
+                            <option value="SINGLE_MCQ">Single-answer MCQ</option>
+                            <option value="MULTI_MCQ">Multiple-answer MCQ</option>
+                            <option value="YES_NO">Yes / No statements</option>
+                            <option value="TRUE_FALSE">True / False statements</option>
+                            <option value="MATCH">Match the following</option>
+                            <option value="DROPDOWN">Dropdown</option>
+                            <option value="SENTENCE_COMPLETION">Sentence completion</option>
+                            <option value="IMAGE_BASED">Image-based</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="questionStatusFilter">Question status</label>
+                        <select id="questionStatusFilter">
+                            <option value="">All statuses</option>
+                            <option value="true">Active</option>
+                            <option value="false">Inactive</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="question-bank-list">
+                    <c:forEach items="${seriesList}" var="bank">
+                        <c:set var="bankQuestions" value="${questionBanks[bank.testSeriesId]}"/>
+                        <details class="question-bank-accordion"
+                                 ${bank.testSeriesId == selectedSeriesId ? 'open' : ''}>
+                            <summary class="question-bank-summary">
+                                <span class="question-bank-summary-main">
+                                    <span class="question-bank-title"><c:out value="${bank.title}"/></span>
+                                    <span class="question-bank-code">
+                                        <c:out value="${bank.code}"/>
+                                    </span>
+                                </span>
+                                <span class="question-bank-count">
+                                    <c:out value="${bankQuestions.size()}"/> questions
+                                </span>
+                            </summary>
+                            <div class="question-bank-content">
+                                <div class="header-row">
+                                    <p class="muted">
+                                        <strong><c:out value="${bank.shortName}"/></strong>
+                                        question bank
+                                    </p>
+                                    <c:if test="${not empty bankQuestions}">
+                                        <form method="post" action="${pageContext.request.contextPath}/admin/tests"
+                                              onsubmit="return confirm('Reset all questions in this certification question bank?');">
+                                            <input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}'/>">
+                                            <input type="hidden" name="action" value="resetQuestions">
+                                            <input type="hidden" name="testSeriesId" value="${bank.testSeriesId}">
+                                            <button type="submit" class="btn btn-danger">Reset Question Bank</button>
+                                        </form>
+                                    </c:if>
+                                </div>
+                                <c:choose>
+                                    <c:when test="${empty bankQuestions}">
+                                        <p class="question-bank-empty">
+                                            No questions added yet. Add at least
+                                            <c:out value="${bank.questionsPerExam}"/> questions to enable student exams.
+                                        </p>
+                                    </c:when>
+                                    <c:otherwise>
+                                        <div class="table-wrap">
+                                            <table>
+                                                <thead>
+                                                    <tr>
+                                                        <th style="width:70px;">#</th>
+                                                        <th>Question &amp; Options</th>
+                                                        <th style="width:165px;">Actions</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    <c:forEach items="${bankQuestions}" var="q" varStatus="st">
+                                                        <tr class="question-bank-row"
+                                                            data-question-text="<c:out value='${q.questionText}'/>"
+                                                            data-question-type="<c:out value='${q.questionType}'/>"
+                                                            data-question-active="${q.active}">
+                                                            <td><strong>Q<c:out value="${st.count}"/></strong><br><span class="muted">ID ${q.questionId}</span></td>
+                                                            <td>
+                                                                <div style="white-space:pre-wrap;font-weight:600;color:#0f172a;"><c:out value="${q.questionText}"/></div>
+                                                                <p class="hint">Type: <strong><c:out value="${q.questionType}"/></strong>
+                                                                    <span class="badge ${q.active ? 'badge-ready' : 'badge-draft'}"><c:out value="${q.active ? 'Active' : 'Inactive'}"/></span>
+                                                                </p>
+                                                                <c:if test="${not empty q.options}">
+                                                                    <ul class="option-preview-list">
+                                                                        <c:forEach items="${q.options}" var="option" varStatus="optionStatus">
+                                                                            <li class="${option.correct ? 'is-correct' : ''}">
+                                                                                <c:out value="${optionStatus.count}"/>. <c:out value="${option.text}"/>
+                                                                            </li>
+                                                                        </c:forEach>
+                                                                    </ul>
+                                                                </c:if>
+                                                                <c:if test="${empty q.options}">
+                                                                    <p class="hint">Structured question content is managed in the visual editor.</p>
+                                                                </c:if>
+                                                                <c:forEach items="${q.media}" var="bankMedia">
+                                                                    <img class="question-image-preview"
+                                                                         src="${pageContext.request.contextPath}/test-media?id=${bankMedia.mediaAssetId}"
+                                                                         alt="Question image">
+                                                                </c:forEach>
+                                                            </td>
+                                                            <td>
+                                                                <div class="actions">
+                                                                    <form method="post" action="${pageContext.request.contextPath}/admin/tests">
+                                                                        <input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}'/>">
+                                                                        <input type="hidden" name="action" value="toggleQuestion">
+                                                                        <input type="hidden" name="testSeriesId" value="${bank.testSeriesId}">
+                                                                        <input type="hidden" name="questionId" value="${q.questionId}">
+                                                                        <input type="hidden" name="active" value="${!q.active}">
+                                                                        <button type="submit" class="btn btn-sm ${q.active ? 'btn-secondary' : 'btn-success'}">
+                                                                            <c:out value="${q.active ? 'Deactivate' : 'Activate'}"/>
+                                                                        </button>
+                                                                    </form>
+                                                                    <a href="${pageContext.request.contextPath}/admin/tests?seriesId=${bank.testSeriesId}&amp;editQuestionId=${q.questionId}#questionBankSection"
+                                                                       class="btn btn-sm btn-secondary">Edit</a>
+                                                                    <form method="post" action="${pageContext.request.contextPath}/admin/tests"
+                                                                          onsubmit="return confirm('Delete Question ID #${q.questionId}?');">
+                                                                        <input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}'/>">
+                                                                        <input type="hidden" name="action" value="deleteQuestion">
+                                                                        <input type="hidden" name="testSeriesId" value="${bank.testSeriesId}">
+                                                                        <input type="hidden" name="questionId" value="${q.questionId}">
+                                                                        <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                                                                    </form>
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+                                                    </c:forEach>
+                                                    <tr class="question-filter-empty" hidden>
+                                                        <td colspan="3">No questions match the selected filters.</td>
+                                                    </tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </c:otherwise>
+                                </c:choose>
+                            </div>
+                        </details>
+                    </c:forEach>
+                </div>
             </section>
             </c:if>
         </c:when>
@@ -789,27 +872,504 @@
             window.location.href = '${pageContext.request.contextPath}/logout';
         }
     }
-    function resetQuestionForm() {
-        var editId = document.getElementById('previewEditId');
-        if (editId) editId.value = '';
-        document.getElementById('qText').value = '';
-        document.getElementById('opt1').value = '';
-        document.getElementById('opt2').value = '';
-        document.getElementById('opt3').value = '';
-        document.getElementById('opt4').value = '';
-        document.getElementById('opt5').value = '';
-        document.getElementById('correctOpt').value = '';
-    }
-    function validateQuestionForm() {
-        var opt5 = document.getElementById('opt5').value.trim();
-        var correct = document.getElementById('correctOpt').value;
-        if (correct === '5' && !opt5) {
-            window.alert('Please enter Option 5 text if Option 5 is selected as the Correct Answer.');
-            document.getElementById('opt5').focus();
-            return false;
+    (function () {
+        var typeSelect = document.getElementById('questionType');
+        var imageTypeWrap = document.getElementById('imageResponseTypeWrap');
+        var imageTypeSelect = document.getElementById('imageResponseType');
+        var components = document.getElementById('questionComponents');
+        var preview = document.getElementById('questionPreview');
+        var idCounter = 0;
+        if (!typeSelect || !components) return;
+
+        function parseSeed(id) {
+            var value = document.getElementById(id).value;
+            if (!value) return {};
+            try {
+                return JSON.parse(value);
+            } catch (error) {
+                window.console.error('Unable to load saved question data.', error);
+                components.textContent = 'This saved question could not be loaded into the visual editor. Contact an administrator before changing it.';
+                return {};
+            }
         }
-        return true;
-    }
+
+        function newId(prefix) {
+            idCounter++;
+            return prefix + Date.now().toString(36) + idCounter.toString(36);
+        }
+
+        function node(tag, className, text) {
+            var element = document.createElement(tag);
+            if (className) element.className = className;
+            if (text !== undefined) element.textContent = text;
+            return element;
+        }
+
+        function labeledInput(parent, labelText, name, value, required) {
+            var wrapper = node('div');
+            var label = node('label', '', labelText);
+            var input = node('input');
+            input.type = 'text';
+            input.name = name;
+            input.value = value || '';
+            input.required = required !== false;
+            label.appendChild(input);
+            wrapper.appendChild(label);
+            parent.appendChild(wrapper);
+            return input;
+        }
+
+        function hiddenInput(parent, name, value) {
+            var input = node('input');
+            input.type = 'hidden';
+            input.name = name;
+            input.value = value;
+            parent.appendChild(input);
+            return input;
+        }
+
+        function makeActions(row, remove, reorder, onRemove) {
+            var actions = node('div', 'builder-row-actions');
+            if (reorder) {
+                var up = node('button', '', '↑');
+                up.type = 'button';
+                up.title = 'Move up';
+                up.addEventListener('click', function () {
+                    if (row.previousElementSibling) row.parentNode.insertBefore(row, row.previousElementSibling);
+                    if (reorder) reorder();
+                });
+                actions.appendChild(up);
+                var down = node('button', '', '↓');
+                down.type = 'button';
+                down.title = 'Move down';
+                down.addEventListener('click', function () {
+                    if (row.nextElementSibling) row.parentNode.insertBefore(row.nextElementSibling, row);
+                    if (reorder) reorder();
+                });
+                actions.appendChild(down);
+            }
+            if (remove) {
+                var removeButton = node('button', '', 'Remove');
+                removeButton.type = 'button';
+                removeButton.addEventListener('click', function () {
+                    row.remove();
+                    if (reorder) reorder();
+                    if (onRemove) onRemove();
+                });
+                actions.appendChild(removeButton);
+            }
+            row.appendChild(actions);
+        }
+
+        function section(title, hint) {
+            var panel = node('section', 'builder-section');
+            panel.appendChild(node('h3', '', title));
+            if (hint) panel.appendChild(node('p', 'hint', hint));
+            components.appendChild(panel);
+            return panel;
+        }
+
+        function addButton(parent, text, callback) {
+            var button = node('button', 'btn btn-sm btn-secondary', text);
+            button.type = 'button';
+            button.addEventListener('click', callback);
+            parent.appendChild(button);
+            return button;
+        }
+
+        function buildOptions(data, key, type) {
+            var panel = section('Answer options', type === 'SINGLE_MCQ'
+                ? 'Enter four required options. The fifth option is optional.'
+                : 'Choose at least two correct options. Each option has a stable ID.');
+            var list = node('div');
+            panel.appendChild(list);
+            var items = (data.options || []).slice();
+            if (!items.length) {
+                items = ['A', 'B', 'C', 'D'].map(function (id) {
+                    return { id: id, text: '' };
+                });
+            }
+            var correctIds = key.correctOptionIds || [];
+            var addOptionButton;
+            var maximum = type === 'SINGLE_MCQ' ? 5 : 10;
+
+            function updateAddOptionButton() {
+                if (!addOptionButton) return;
+                var count = list.querySelectorAll('.builder-row').length;
+                addOptionButton.disabled = count >= maximum;
+                if (type === 'SINGLE_MCQ') {
+                    addOptionButton.textContent = count >= 5
+                        ? 'Optional fifth option added' : 'Add optional fifth option';
+                }
+            }
+
+            function refreshOptionLabels() {
+                var rows = list.querySelectorAll('.builder-row');
+                Array.prototype.forEach.call(rows, function (row, index) {
+                    var label = row.querySelector('input[name="optionText"]').parentNode;
+                    var optionalFifth = type === 'SINGLE_MCQ' && index === 4;
+                    label.firstChild.nodeValue = 'Option ' + String.fromCharCode(65 + index)
+                        + ' text' + (optionalFifth ? ' (optional)' : ' *');
+                });
+            }
+
+            function renderItem(item) {
+                var optionIndex = list.querySelectorAll('.builder-row').length;
+                var optionalFifth = type === 'SINGLE_MCQ' && optionIndex === 4;
+                var row = node('div', 'builder-row');
+                hiddenInput(row, 'optionId', item.id || newId('O'));
+                var id = row.querySelector('input[name="optionId"]').value;
+                var optionLabel = 'Option ' + String.fromCharCode(65 + optionIndex)
+                    + ' text' + (optionalFifth ? ' (optional)' : ' *');
+                labeledInput(row, optionLabel, 'optionText', item.text, !optionalFifth);
+                var choiceWrap = node('div');
+                var choiceLabel = node('label', 'builder-radio-label',
+                    type === 'MULTI_MCQ' ? 'Correct option' : 'Correct answer');
+                var choice = node('input');
+                choice.type = type === 'MULTI_MCQ' ? 'checkbox' : 'radio';
+                choice.name = 'correctOptionId';
+                choice.value = id;
+                choice.checked = correctIds.indexOf(id) >= 0;
+                choiceLabel.insertBefore(choice, choiceLabel.firstChild);
+                choiceWrap.appendChild(choiceLabel);
+                row.insertBefore(choiceWrap, row.lastChild);
+                list.appendChild(row);
+                makeActions(row, type === 'MULTI_MCQ' || optionalFifth, null,
+                    function () {
+                        refreshOptionLabels();
+                        updateAddOptionButton();
+                    });
+            }
+            items.forEach(renderItem);
+            addOptionButton = addButton(panel,
+                type === 'SINGLE_MCQ' ? 'Add optional fifth option' : 'Add option', function () {
+                var count = list.querySelectorAll('.builder-row').length;
+                if (count >= maximum) return;
+                renderItem({ id: newId('O'), text: '' });
+                updateAddOptionButton();
+            });
+            updateAddOptionButton();
+        }
+
+        function buildStatements(data, key, type) {
+            var first = type === 'YES_NO' ? 'YES' : 'TRUE';
+            var second = type === 'YES_NO' ? 'NO' : 'FALSE';
+            var panel = section('Statements', 'Add at least two statements and set the correct answer for each.');
+            var list = node('div');
+            panel.appendChild(list);
+            var answers = key.answers || {};
+            var items = (data.statements || []).slice();
+            if (!items.length) items = [{ id: 'S1', text: '' }, { id: 'S2', text: '' }];
+            function addStatement(item) {
+                var row = node('div', 'builder-row');
+                hiddenInput(row, 'statementId', item.id || newId('S'));
+                var id = row.querySelector('input[name="statementId"]').value;
+                labeledInput(row, 'Statement *', 'statementText', item.text, true);
+                var answerWrap = node('div');
+                var label = node('label', '', 'Correct answer *');
+                var select = node('select');
+                select.name = 'statementAnswer';
+                select.required = true;
+                [['', 'Select answer'], [first, first], [second, second]].forEach(function (optionData) {
+                    var option = new Option(optionData[1], optionData[0]);
+                    option.selected = (answers[id] || '').toUpperCase() === optionData[0];
+                    select.appendChild(option);
+                });
+                label.appendChild(select);
+                answerWrap.appendChild(label);
+                row.insertBefore(answerWrap, row.lastChild);
+                list.appendChild(row);
+                makeActions(row, true, null);
+            }
+            items.forEach(addStatement);
+            addButton(panel, 'Add statement', function () {
+                addStatement({ id: newId('S'), text: '' });
+            });
+        }
+
+        function buildMatches(data, key) {
+            var panel = section('Matching pairs', 'Create at least two items on each side and assign each left item to one right item.');
+            var rightItems = (data.rightItems || []).slice();
+            var leftItems = (data.leftItems || []).slice();
+            if (!rightItems.length) rightItems = [{ id: 'R1', text: '' }, { id: 'R2', text: '' }];
+            if (!leftItems.length) leftItems = [{ id: 'L1', text: '' }, { id: 'L2', text: '' }];
+            var rightSection = node('div', 'builder-section');
+            rightSection.appendChild(node('h3', '', 'Right-side items'));
+            var rightList = node('div');
+            rightSection.appendChild(rightList);
+            panel.appendChild(rightSection);
+            var leftSection = node('div', 'builder-section');
+            leftSection.appendChild(node('h3', '', 'Left-side items and answer key'));
+            var leftList = node('div');
+            leftSection.appendChild(leftList);
+            panel.appendChild(leftSection);
+            var matches = key.matches || {};
+
+            function refreshMatchChoices() {
+                var choices = Array.prototype.slice.call(rightList.querySelectorAll('.builder-row')).map(function (row) {
+                    return {
+                        id: row.querySelector('input[name="rightId"]').value,
+                        text: row.querySelector('input[name="rightText"]').value
+                    };
+                });
+                leftList.querySelectorAll('select').forEach(function (select) {
+                    var selected = select.value || matches[select.name.substring(6)] || '';
+                    select.innerHTML = '';
+                    select.appendChild(new Option('Select a match', ''));
+                    choices.forEach(function (choice) {
+                        select.appendChild(new Option(choice.text || choice.id, choice.id));
+                    });
+                    select.value = selected;
+                });
+            }
+            function addRight(item) {
+                var row = node('div', 'builder-row');
+                hiddenInput(row, 'rightId', item.id || newId('R'));
+                labeledInput(row, 'Right item *', 'rightText', item.text, true);
+                rightList.appendChild(row);
+                makeActions(row, true, refreshMatchChoices);
+                row.querySelector('input[name="rightText"]').addEventListener('input', refreshMatchChoices);
+                refreshMatchChoices();
+            }
+            function addLeft(item) {
+                var row = node('div', 'builder-row');
+                hiddenInput(row, 'leftId', item.id || newId('L'));
+                var id = row.querySelector('input[name="leftId"]').value;
+                labeledInput(row, 'Left item *', 'leftText', item.text, true);
+                var answerWrap = node('div');
+                var label = node('label', '', 'Correct match *');
+                var select = node('select');
+                select.name = 'match_' + id;
+                select.required = true;
+                label.appendChild(select);
+                answerWrap.appendChild(label);
+                row.insertBefore(answerWrap, row.lastChild);
+                leftList.appendChild(row);
+                makeActions(row, true, null);
+                select.addEventListener('change', function () { matches[id] = select.value; });
+                refreshMatchChoices();
+                if (matches[id]) select.value = matches[id];
+            }
+            rightItems.forEach(addRight);
+            leftItems.forEach(addLeft);
+            addButton(rightSection, 'Add right item', function () {
+                addRight({ id: newId('R'), text: '' });
+            });
+            addButton(leftSection, 'Add left item', function () {
+                addLeft({ id: newId('L'), text: '' });
+            });
+        }
+
+        function buildDropdowns(data, key) {
+            var panel = section('Dropdown blanks', 'Add one or more blanks. Each blank needs at least two choices and one correct choice.');
+            var list = node('div');
+            panel.appendChild(list);
+            var selections = key.selections || {};
+            var blanks = (data.blanks || []).slice();
+            if (!blanks.length) {
+                blanks = [{ id: 'B1', prompt: '', choices: [{ id: 'C1', text: '' }, { id: 'C2', text: '' }] }];
+            }
+            function addBlank(blank) {
+                var blankPanel = node('section', 'builder-section');
+                var blankId = blank.id || newId('B');
+                hiddenInput(blankPanel, 'blankId', blankId);
+                blankPanel.appendChild(node('h3', '', 'Blank ' + blankId));
+                labeledInput(blankPanel, 'Blank prompt *', 'blankPrompt', blank.prompt || blank.text, true);
+                var choices = node('div');
+                blankPanel.appendChild(choices);
+                var choiceRows = blank.choices || [{ id: 'C1', text: '' }, { id: 'C2', text: '' }];
+                function addChoice(choice) {
+                    var row = node('div', 'builder-choice');
+                    var choiceId = choice.id || newId('C');
+                    hiddenInput(row, 'choiceId_' + blankId, choiceId);
+                    labeledInput(row, 'Choice *', 'choiceText_' + blankId, choice.text, true);
+                    var radio = node('input');
+                    radio.type = 'radio';
+                    radio.name = 'dropdownCorrect_' + blankId;
+                    radio.value = choiceId;
+                    radio.required = true;
+                    radio.checked = selections[blankId] === choiceId;
+                    row.insertBefore(radio, row.firstChild);
+                    var remove = node('button', 'builder-row-actions', 'Remove');
+                    remove.type = 'button';
+                    remove.addEventListener('click', function () { row.remove(); });
+                    row.appendChild(remove);
+                    choices.appendChild(row);
+                }
+                choiceRows.forEach(addChoice);
+                addButton(blankPanel, 'Add choice', function () {
+                    addChoice({ id: newId('C'), text: '' });
+                });
+                list.appendChild(blankPanel);
+            }
+            blanks.forEach(addBlank);
+            addButton(panel, 'Add blank', function () {
+                addBlank({ id: newId('B'), prompt: '', choices: [{ id: newId('C'), text: '' }, { id: newId('C'), text: '' }] });
+            });
+        }
+
+        function buildSentenceCompletion(data, key) {
+            var panel = section('Sentence blanks', 'Write the sentence in the question field and define each blank plus accepted answers here.');
+            var settings = node('div', 'form-grid');
+            panel.appendChild(settings);
+            [
+                ['caseSensitive', 'Case-sensitive answers', !!data.caseSensitive],
+                ['ignorePunctuation', 'Ignore punctuation', !!data.ignorePunctuation],
+                ['normalizeWhitespace', 'Normalize whitespace', data.normalizeWhitespace !== false]
+            ].forEach(function (setting) {
+                var wrapper = node('div');
+                var label = node('label', '', setting[1]);
+                var select = node('select');
+                select.name = setting[0];
+                select.appendChild(new Option('No', 'false'));
+                select.appendChild(new Option('Yes', 'true'));
+                select.value = setting[2] ? 'true' : 'false';
+                label.appendChild(select);
+                wrapper.appendChild(label);
+                settings.appendChild(wrapper);
+            });
+            var list = node('div');
+            panel.appendChild(list);
+            var acceptedAnswers = key.acceptedAnswers || {};
+            var blanks = (data.blanks || []).slice();
+            if (!blanks.length) blanks = [{ id: 'B1', prompt: '' }];
+            function addBlank(blank) {
+                var blankPanel = node('section', 'builder-section');
+                var id = blank.id || newId('B');
+                hiddenInput(blankPanel, 'sentenceBlankId', id);
+                blankPanel.appendChild(node('h3', '', 'Blank ' + id));
+                labeledInput(blankPanel, 'Blank prompt *', 'sentenceBlankPrompt', blank.prompt, true);
+                var answers = node('div');
+                blankPanel.appendChild(answers);
+                var values = acceptedAnswers[id] || [''];
+                function addAcceptedAnswer(value) {
+                    var row = node('div', 'builder-choice');
+                    labeledInput(row, 'Accepted answer *', 'acceptedAnswer_' + id, value, true);
+                    var remove = node('button', 'builder-row-actions', 'Remove');
+                    remove.type = 'button';
+                    remove.addEventListener('click', function () { row.remove(); });
+                    row.appendChild(remove);
+                    answers.appendChild(row);
+                }
+                values.forEach(addAcceptedAnswer);
+                addButton(blankPanel, 'Add accepted answer', function () { addAcceptedAnswer(''); });
+                list.appendChild(blankPanel);
+            }
+            blanks.forEach(addBlank);
+            addButton(panel, 'Add blank', function () { addBlank({ id: newId('B'), prompt: '' }); });
+        }
+
+        function renderBuilder(data, key, requestedType) {
+            components.innerHTML = '';
+            var outerType = typeSelect.value;
+            var currentType = requestedType || outerType;
+            if (outerType === 'IMAGE_BASED') {
+                imageTypeWrap.hidden = false;
+                if (requestedType) imageTypeSelect.value = requestedType;
+                currentType = imageTypeSelect.value;
+            } else {
+                imageTypeWrap.hidden = true;
+            }
+            if (currentType === 'SINGLE_MCQ' || currentType === 'MULTI_MCQ') {
+                buildOptions(data, key, currentType);
+            } else if (currentType === 'YES_NO' || currentType === 'TRUE_FALSE') {
+                buildStatements(data, key, currentType);
+            } else if (currentType === 'MATCH') {
+                buildMatches(data, key);
+            } else if (currentType === 'DROPDOWN') {
+                buildDropdowns(data, key);
+            } else if (currentType === 'SENTENCE_COMPLETION') {
+                buildSentenceCompletion(data, key);
+            }
+            document.querySelector('.image-upload-field').style.display =
+                outerType === 'IMAGE_BASED' ? '' : 'none';
+        }
+
+        function clearBuilder() {
+            renderBuilder({}, {});
+            preview.hidden = true;
+        }
+
+        window.resetQuestionForm = function () {
+            document.getElementById('questionForm').reset();
+            renderBuilder(parseSeed('questionDataSeed'), parseSeed('answerKeySeed'));
+            preview.hidden = true;
+        };
+
+        window.validateQuestionForm = function () {
+            var currentType = typeSelect.value === 'IMAGE_BASED' ? imageTypeSelect.value : typeSelect.value;
+            var singleOptionCount = components.querySelectorAll('input[name="optionId"]').length;
+            if (currentType === 'SINGLE_MCQ' && (singleOptionCount < 4 || singleOptionCount > 5)) {
+                window.alert('Single-answer MCQs require four options; the fifth is optional.');
+                return false;
+            }
+            if (currentType === 'MULTI_MCQ'
+                    && components.querySelectorAll('input[name="optionId"]').length < 2) {
+                window.alert('Multiple-answer MCQs require at least two options.');
+                return false;
+            }
+            var correctOptions = components.querySelectorAll('input[name="correctOptionId"]:checked').length;
+            if ((currentType === 'SINGLE_MCQ' && correctOptions !== 1)
+                    || (currentType === 'MULTI_MCQ' && correctOptions < 2)) {
+                window.alert(currentType === 'SINGLE_MCQ'
+                    ? 'Select exactly one correct option.' : 'Select at least two correct options.');
+                return false;
+            }
+            if ((currentType === 'YES_NO' || currentType === 'TRUE_FALSE')
+                    && components.querySelectorAll('input[name="statementId"]').length < 2) {
+                window.alert('Add at least two statements.');
+                return false;
+            }
+            return true;
+        };
+
+        document.getElementById('previewQuestionBtn').addEventListener('click', function () {
+            preview.innerHTML = '';
+            preview.appendChild(node('strong', '', 'Question preview'));
+            preview.appendChild(node('p', '', document.getElementById('qText').value));
+            var displayFields = components.querySelectorAll(
+                'input[name="optionText"], input[name="statementText"], input[name="leftText"], input[name="rightText"], input[name="blankPrompt"], input[name="sentenceBlankPrompt"]');
+            Array.prototype.forEach.call(displayFields, function (field) {
+                if (field.value.trim()) preview.appendChild(node('p', '', field.value));
+            });
+            preview.hidden = false;
+        });
+        function filterQuestionBank() {
+            var search = document.getElementById('questionSearch');
+            var typeFilter = document.getElementById('questionTypeFilter');
+            var statusFilter = document.getElementById('questionStatusFilter');
+            var searchValue = search ? search.value.trim().toLowerCase() : '';
+            var typeValue = typeFilter ? typeFilter.value : '';
+            var statusValue = statusFilter ? statusFilter.value : '';
+            var filtersActive = Boolean(searchValue || typeValue || statusValue);
+            var banks = document.querySelectorAll('.question-bank-accordion');
+            Array.prototype.forEach.call(banks, function (bank) {
+                var rows = bank.querySelectorAll('.question-bank-row');
+                var visible = 0;
+                Array.prototype.forEach.call(rows, function (row) {
+                    var questionText = (row.getAttribute('data-question-text') || '').toLowerCase();
+                    var matches = questionText.indexOf(searchValue) >= 0
+                        && (!typeValue || row.getAttribute('data-question-type') === typeValue)
+                        && (!statusValue || row.getAttribute('data-question-active') === statusValue);
+                    row.hidden = !matches;
+                    if (matches) visible++;
+                });
+                var empty = bank.querySelector('.question-filter-empty');
+                if (empty) empty.hidden = visible > 0;
+                if (filtersActive && visible > 0) bank.open = true;
+            });
+        }
+        ['questionSearch', 'questionTypeFilter', 'questionStatusFilter'].forEach(function (id) {
+            var control = document.getElementById(id);
+            if (control) control.addEventListener('input', filterQuestionBank);
+            if (control) control.addEventListener('change', filterQuestionBank);
+        });
+        typeSelect.addEventListener('change', clearBuilder);
+        imageTypeSelect.addEventListener('change', function () { renderBuilder({}, {}); });
+        var seedData = parseSeed('questionDataSeed');
+        var seedKey = parseSeed('answerKeySeed');
+        renderBuilder(seedData, seedKey, seedData.responseType);
+    })();
 </script>
 </body>
 </html>

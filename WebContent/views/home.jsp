@@ -431,23 +431,16 @@
         <div class="welcome-banner">
             <div class="welcome-text">
                 <h1>Welcome back, ${user.firstName} ${user.lastName}!</h1>
-                <p>Track your internship tasks, learning progress, certifications, and portfolio details all in one place.</p>
+                <p>Track your learning progress, certifications, and portfolio details all in one place.</p>
             </div>
             <div class="completion-badge">
-                <div class="percent">${stats.profileCompletion}%</div>
+                <div class="percent">${profileCompletion}%</div>
                 <div class="label">Profile Completion</div>
             </div>
         </div>
 
         <div class="section-header">Your Progress</div>
         <div class="stats-grid" aria-label="Student progress summary">
-            <div class="stat-card">
-                <div class="stat-val"><c:out value="${stats.totalAssignments}"/></div>
-                <div class="stat-lbl">Active assignments allocated</div>
-                <p class="stat-detail">Completed: <c:out value="${stats.completedAssignments}"/>
-                    &middot; Pending: <c:out value="${stats.pendingAssignments}"/>
-                    &middot; Completion: <c:out value="${stats.assignmentCompletionPercent}"/>%</p>
-            </div>
             <div class="stat-card">
                 <div class="stat-val">
                     <c:choose>
@@ -467,7 +460,6 @@
         <nav class="dashboard-quick-actions" aria-label="Dashboard quick actions">
             <a href="${pageContext.request.contextPath}/profile" class="btn-module">Complete Profile</a>
             <a href="${pageContext.request.contextPath}/courses" class="btn-module">View Courses</a>
-            <a href="${pageContext.request.contextPath}/assignments" class="btn-module">View Assignments</a>
             <a href="${pageContext.request.contextPath}/test-series" class="btn-module">Take Test Series</a>
             <a href="${pageContext.request.contextPath}/dashboard?section=report-details" class="btn-module">View Reports</a>
         </nav>
@@ -484,34 +476,16 @@
                     </div>
                     <h3 class="module-title">Student Profile</h3>
                     <p class="module-desc">Maintain your Personal Information, Education records, Certifications, Projects, and Additional Activities.</p>
-                    <div class="module-stats">Completion Status: <strong>${stats.profileCompletion}%</strong></div>
+                    <div class="module-stats">Completion Status: <strong>${profileCompletion}%</strong></div>
                 </div>
                 <a href="${pageContext.request.contextPath}/profile" class="btn-module">Manage Profile &rarr;</a>
             </div>
 
-            <!-- Section 2: Assignments -->
+            <!-- Section 2: Lectures -->
             <div class="module-card">
                 <div>
                     <div class="module-card-header">
                         <span class="module-badge">Section 2</span>
-                    </div>
-                    <h3 class="module-title">Assignments</h3>
-                    <p class="module-desc">View practical internship assignments, due dates, and instructions provided by your admin.</p>
-                    <div class="module-stats">
-                        Assigned: <strong><c:out value="${stats.totalAssignments}"/></strong>
-                        &middot; Completed: <strong><c:out value="${stats.completedAssignments}"/></strong>
-                        &middot; Pending: <strong><c:out value="${stats.pendingAssignments}"/></strong>
-                        &middot; Completion: <strong><c:out value="${stats.assignmentCompletionPercent}"/>%</strong>
-                    </div>
-                </div>
-                <a href="${pageContext.request.contextPath}/assignments" class="btn-module">View Assignments &rarr;</a>
-            </div>
-
-            <!-- Section 3: Lectures -->
-            <div class="module-card">
-                <div>
-                    <div class="module-card-header">
-                        <span class="module-badge">Section 3</span>
                     </div>
                     <h3 class="module-title">Lectures</h3>
                     <p class="module-desc">Watch recorded technical tutorials, architecture walkthroughs, and mentor code sessions.</p>
@@ -520,11 +494,11 @@
                 <a href="${pageContext.request.contextPath}/lectures" class="btn-module">Access Lectures &rarr;</a>
             </div>
 
-            <!-- Section 4: Question Bank -->
+            <!-- Section 3: Question Bank -->
             <div class="module-card">
                 <div>
                     <div class="module-card-header">
-                        <span class="module-badge">Section 4</span>
+                        <span class="module-badge">Section 3</span>
                     </div>
                     <h3 class="module-title">Question Bank</h3>
                     <p class="module-desc">Review technical and interview questions categorized by curriculum subject.</p>
@@ -543,11 +517,11 @@
                 <a href="${pageContext.request.contextPath}/question-bank" class="btn-module" style="background:#2563eb;">Open Question Bank &rarr;</a>
             </div>
 
-            <!-- Section 5: Resume Analysis -->
+            <!-- Section 4: Resume Analysis -->
             <div class="module-card">
                 <div>
                     <div class="module-card-header">
-                        <span class="module-badge">Section 5</span>
+                        <span class="module-badge">Section 4</span>
                     </div>
                     <h3 class="module-title">Resume Analysis</h3>
                     <p class="module-desc">Submit your resume for formatting feedback, keyword density evaluation, and ATS score readiness.</p>
@@ -556,14 +530,14 @@
                 <a href="${pageContext.request.contextPath}/resume-analysis" class="btn-module">Open Resume Analysis &rarr;</a>
             </div>
 
-            <!-- Section 6: Certification Test Series -->
+            <!-- Section 5: Certification Test Series -->
             <div class="module-card">
                 <div>
                     <div class="module-card-header">
-                        <span class="module-badge">Section 6</span>
+                        <span class="module-badge">Section 5</span>
                     </div>
                     <h3 class="module-title">Certification Test Series</h3>
-                    <p class="module-desc">Attempt 40-question randomized mock certification exams for AZ-900, AI-901, PL-900, DP-900, and Cisco Cybersecurity.</p>
+                    <p class="module-desc">Attempt randomized mock certification exams with question counts configured for each certification.</p>
                     <div class="module-stats">Format: <strong>40 MCQs &middot; Instant PASS / FAIL Result</strong></div>
                 </div>
                 <a href="${pageContext.request.contextPath}/test-series" class="btn-module" style="background:#1d4ed8;">Open Test Series &rarr;</a>

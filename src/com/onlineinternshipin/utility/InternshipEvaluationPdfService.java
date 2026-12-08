@@ -192,7 +192,7 @@ public class InternshipEvaluationPdfService {
                 + "discipline, and project-based development.", y);
         y += 6;
         y = paragraph(g, "The candidate\u2019s performance has been assessed based on attendance, punctuality, "
-                + "understanding of project requirements, assignment completion, technical implementation, "
+                + "understanding of project requirements, project work completion, technical implementation, "
                 + "documentation, presentation, and global certification achievements.", y);
         y += 6;
         y = paragraph(g, "The above ratings reflect the candidate\u2019s evaluated performance during the "

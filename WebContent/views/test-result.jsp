@@ -9,21 +9,29 @@
   BACKEND INTEGRATION CONTRACT (TestSeriesServlet):
   Required Request Attributes:
     - student       : User (fullName)
-    - attempt       : TestAttempt (testSeriesTitle, testSeriesShortName, totalQuestions [40],
+    - attempt       : TestAttempt (testSeriesTitle, testSeriesShortName, totalQuestions,
                       questionsAttempted, questionsNotAttempted, correctAnswers,
                       incorrectAnswers, totalMarks, maxMarks, passingPercentage,
                       percentage, resultStatus ["PASS"/"FAIL"], passed [boolean], submittedAt)
-    - reviewAnswers : List<TestAttemptAnswer> (ONLY loaded for SUBMITTED attempts;
-                      fields: questionOrder, questionText, selectedOption,
-                      correctOption, answered, correct, option1..option5)
+    - reviewAnswers : List<TestAttemptQuestion> (loaded for submitted attempts;
+                      fields: questionOrder, questionText, answerDisplay,
+                      correctAnswerDisplay, answered, correct, and media)
 ================================================================================
 --%>
 <%
     if (!com.onlineinternshipin.utility.SessionUtil.requireLogin(request, response)) {
         return;
     }
+    if (com.onlineinternshipin.utility.SessionUtil.isAdmin(request)) {
+        response.sendRedirect(request.getContextPath() + "/admin/tests");
+        return;
+    }
     boolean backendMode = request.getAttribute("attempt") != null;
     pageContext.setAttribute("backendMode", backendMode);
+    if (!backendMode) {
+        response.sendRedirect(request.getContextPath() + "/test-series");
+        return;
+    }
     String previewSeries = request.getParameter("series");
     if (previewSeries == null || previewSeries.trim().isEmpty()) {
         previewSeries = "AI-901";
@@ -145,6 +153,7 @@
         .tag-skipped { background: #f1f5f9; color: #475569; }
         .review-q-text { font-weight: 600; color: #1e293b; margin-bottom: 12px; white-space: pre-wrap; }
         .review-answers { display: grid; gap: 6px; font-size: 0.92rem; color: #334155; }
+        .exam-question-image { display: block; max-width: 100%; max-height: 360px; object-fit: contain; margin: 0 0 14px; border: 1px solid #dbe2ec; border-radius: 8px; background: #fff; }
         .alert-preview {
             padding: 12px 15px; border-radius: 8px; margin-bottom: 18px;
             color: #1e40af; background: #eff6ff; border: 1px solid #bfdbfe; font-size: 0.9rem;
@@ -163,7 +172,12 @@
             <c:when test="${backendMode}">
                 <section class="result-banner ${attempt.passed ? 'banner-pass' : 'banner-fail'}">
                     <div>
-                        <h1>Examination Completed Successfully.</h1>
+                        <h1>
+                            <c:choose>
+                                <c:when test="${attempt.status == 'TIMED_OUT'}">Time expired; examination submitted.</c:when>
+                                <c:otherwise>Examination completed successfully.</c:otherwise>
+                            </c:choose>
+                        </h1>
                         <p>
                             <c:out value="${attempt.testSeriesTitle}"/>
                             &middot; Completed on
@@ -186,7 +200,7 @@
                     <div class="summary-grid">
                         <div class="summary-item">
                             <span class="summary-label">Student Name</span>
-                            <span class="summary-value"><c:out value="${not empty student ? student.fullName : sessionScope.userName}"/></span>
+                            <span class="summary-value"><c:out value="${attempt.studentName}"/></span>
                         </div>
                         <div class="summary-item">
                             <span class="summary-label">Test Series</span>
@@ -202,7 +216,7 @@
                         </div>
                         <div class="summary-item">
                             <span class="summary-label">Questions Not Attempted</span>
-                            <span class="summary-value"><c:out value="${attempt.questionsNotAttempted}"/></span>
+                            <span class="summary-value"><c:out value="${attempt.questionsUnanswered}"/></span>
                         </div>
                         <div class="summary-item">
                             <span class="summary-label">Correct Answers</span>
@@ -247,19 +261,24 @@
                                     </c:choose>
                                 </div>
                                 <p class="review-q-text"><c:out value="${ans.questionText}"/></p>
+                                <c:forEach items="${ans.media}" var="reviewMedia">
+                                    <img class="exam-question-image"
+                                         src="${pageContext.request.contextPath}/test-media?id=${reviewMedia.mediaAssetId}&amp;attemptId=${attempt.attemptId}"
+                                         alt="Image for question ${ans.questionOrder}">
+                                </c:forEach>
                                 <div class="review-answers">
                                     <div>
                                         <strong>Your Answer:</strong>
                                         <c:choose>
                                             <c:when test="${ans.answered}">
-                                                Option <c:out value="${ans.selectedOption}"/> — <c:out value="${ans.getOptionText(ans.selectedOption)}"/>
+                                                <c:out value="${ans.answerDisplay}"/>
                                             </c:when>
                                             <c:otherwise><span style="color:#64748b;">Not Attempted</span></c:otherwise>
                                         </c:choose>
                                     </div>
                                     <div style="color:#166534;">
                                         <strong>Correct Answer:</strong>
-                                        Option <c:out value="${ans.correctOption}"/> — <c:out value="${ans.getOptionText(ans.correctOption)}"/>
+                                        <c:out value="${ans.correctAnswerDisplay}"/>
                                     </div>
                                 </div>
                             </article>

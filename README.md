@@ -57,7 +57,7 @@ cd "d:\My Workspace\Kasnet_Online_Internship"
 ```
 
 ### Step 2: Initialize MySQL Database
-For a brand-new installation, open your MySQL client (Command Line or MySQL Workbench) and run `database.sql`. The schema already includes the assignment instruction columns used by the application.
+For a brand-new installation, open your MySQL client (Command Line or MySQL Workbench) and run `database.sql`.
 
 `database.sql` drops and recreates the tables. Do not run it against a database with data you need to keep.
 
@@ -70,7 +70,7 @@ mysql -u root -p < database.sql
 This script automatically creates:
 - The database: `online_internship`
 - All 15 relational tables with foreign keys and indexes
-- Seeded curriculum modules, sample assignments, and sample lectures.
+- Seeded curriculum modules and sample lectures.
 
 ### Step 3: Configure Environment Variables (.env)
 Credentials are never hardcoded in the codebase. All configuration is loaded dynamically from `.env` in the project root (or OS environment variables in cloud/production deployments).
@@ -103,16 +103,6 @@ Credentials are never hardcoded in the codebase. All configuration is loaded dyn
 ### Step 5: Open in Your Browser
 Open your browser and navigate to:
 👉 **`http://localhost:8080/kasnet-internship-portal/`**
-
-### Assignment errors or student dashboard HTTP 500
-
-The current `database.sql` schema includes the assignment instruction columns. If your existing database was created from an older schema, back it up before rebuilding the database from the current schema. Rebuilding drops existing tables and data; do not do this if you need to preserve them.
-
-Instruction PDFs are stored outside the deployed web application at `<catalina.base>/uploads/assignment-instructions`. Change the `assignmentInstructionsUploadDir` context parameter in `WebContent/WEB-INF/web.xml` to another absolute or Tomcat-base-relative upload directory when needed; the application places its `assignment-instructions` subdirectory under that path.
-
-The assignment-instruction servlet allows a 5 MiB file in a 6 MiB multipart request. Student submission uploads
-allow 10 MiB files in an 11 MiB request. Multipart text fields are read from servlet parts directly so upload
-handling does not depend on Tomcat's URL-parameter parsing limit.
 
 ---
 
@@ -224,9 +214,6 @@ If you are deploying to a standalone **Apache Tomcat 8.0 / 8.5 / 9.0** installat
 | `/login` | `LoginServlet` | Public | Split-panel login with CAPTCHA and BCrypt authentication. |
 | `/dashboard` | `DashboardServlet` | Student | Central student dashboard with 5 core feature cards and overview metrics. |
 | `/profile` | `ProfileServlet` | Student | 5-section profile management with dynamic completeness score in **IST**. |
-| `/assignments` | `AssignmentServlet` | Authenticated student | Assignment instructions, deadlines, submission uploads, and graded scores. |
-| `/admin/assignments` | `AdminAssignmentServlet` | Admin only | Create, edit, publish, deactivate, and republish assignments. |
-| `/assignment-instructions` | `AssignmentInstructionPdfServlet` | Authenticated student/admin | Serves an assignment's private instruction PDF. |
 | `/lectures` | `LectureServlet` | Student | Video curriculum, duration tracker, and module completion markers. |
 | `/question-bank` | `QuestionBankServlet` | Student | Subject Question Bank with dropdown (`Java`, `Python`, `Web`, `DBMS`, `Cloud`). |
 | `/resume-analysis` | `ResumeAnalysisServlet`| Student | Resume document upload dropzone and ATS analysis placeholder. |
@@ -262,7 +249,6 @@ Kasnet_Online_Internship/
 │       │   ├── ProjectServlet.java
 │       │   ├── HackathonServlet.java
 │       │   ├── CompetitionServlet.java
-│       │   ├── AssignmentServlet.java
 │       │   ├── LectureServlet.java
 │       │   ├── QuestionBankServlet.java
 │       │   ├── ResumeAnalysisServlet.java
@@ -276,7 +262,6 @@ Kasnet_Online_Internship/
 │       │   ├── Project.java
 │       │   ├── Hackathon.java
 │       │   ├── Competition.java
-│       │   ├── Assignment.java
 │       │   ├── Lecture.java
 │       │   └── DashboardStats.java
 │       ├── dao/                             # JDBC Data Access Objects
@@ -288,7 +273,6 @@ Kasnet_Online_Internship/
 │       │   ├── ProjectDAO.java
 │       │   ├── HackathonDAO.java
 │       │   ├── CompetitionDAO.java
-│       │   ├── AssignmentDAO.java
 │       │   ├── LectureDAO.java
 │       │   └── DashboardDAO.java
 │       ├── service/                         # Application Services
@@ -313,7 +297,6 @@ Kasnet_Online_Internship/
     ├── views/
     │   ├── dashboard.jsp                    # Student logged-in homepage
     │   ├── profile.jsp                      # 5-section profile view
-    │   ├── assignments.jsp                  # Assignments module
     │   ├── lectures.jsp                     # Lectures module
     │   ├── question-bank.jsp                # Question bank with subject selector
     │   ├── resume-analysis.jsp              # Resume analysis interface
@@ -334,7 +317,7 @@ Kasnet_Online_Internship/
 
 ## Indian Standard Time (IST) Configuration
 
-All user-visible timestamps (e.g., Account Created Date, Previous Login Date, Assignment Submission Date, and Admin Registration Logs) are configured to use **Indian Standard Time (IST / Asia/Kolkata, UTC+05:30)**:
+All user-visible timestamps (e.g., Account Created Date, Previous Login Date, and Admin Registration Logs) are configured to use **Indian Standard Time (IST / Asia/Kolkata, UTC+05:30)**:
 
 1. **JDBC Connection (`DBConnection.java`):**
    ```text
