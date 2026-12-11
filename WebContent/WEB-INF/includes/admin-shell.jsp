@@ -49,6 +49,16 @@
                 <span class="sidebar-link-content"><span class="sidebar-link-icon">🏅</span><span>Performance and Completion Certificate</span></span>
             </a>
         </li>
+        <li class="sidebar-menu-item">
+            <a href="${pageContext.request.contextPath}/admin/training-evaluation-report" class="sidebar-link ${param.active == 'training-evaluation-report' ? 'active' : ''}" aria-current="${param.active == 'training-evaluation-report' ? 'page' : 'false'}">
+                <span class="sidebar-link-content"><span class="sidebar-link-icon">📑</span><span>Training Evaluation Report</span></span>
+            </a>
+        </li>
+        <li class="sidebar-menu-item">
+            <a href="${pageContext.request.contextPath}/admin/training-certificate" class="sidebar-link ${param.active == 'training-certificate' ? 'active' : ''}" aria-current="${param.active == 'training-certificate' ? 'page' : 'false'}">
+                <span class="sidebar-link-content"><span class="sidebar-link-icon">🎓</span><span>Training Completion Certificate</span></span>
+            </a>
+        </li>
     </ul>
 </aside>
 <div class="main-wrapper" id="mainWrapper">

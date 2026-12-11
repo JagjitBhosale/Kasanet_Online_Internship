@@ -288,6 +288,24 @@
         <url-pattern>/admin/evaluation-report</url-pattern>
     </servlet-mapping>
 
+    <servlet>
+        <servlet-name>AdminTrainingEvaluationReportServlet</servlet-name>
+        <servlet-class>com.onlineinternshipin.controller.AdminTrainingEvaluationReportServlet</servlet-class>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>AdminTrainingEvaluationReportServlet</servlet-name>
+        <url-pattern>/admin/training-evaluation-report</url-pattern>
+    </servlet-mapping>
+
+    <servlet>
+        <servlet-name>AdminTrainingCompletionCertificateServlet</servlet-name>
+        <servlet-class>com.onlineinternshipin.controller.AdminTrainingCompletionCertificateServlet</servlet-class>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>AdminTrainingCompletionCertificateServlet</servlet-name>
+        <url-pattern>/admin/training-certificate</url-pattern>
+    </servlet-mapping>
+
     <!-- Admin Course & Lecture Management -->
     <servlet>
         <servlet-name>AdminCourseServlet</servlet-name>
