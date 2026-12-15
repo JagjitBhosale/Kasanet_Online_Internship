@@ -218,6 +218,21 @@ public final class TestQuestionData {
         if (answerJson == null || answerJson.trim().isEmpty()) {
             return "Not Attempted";
         }
+        List<String> items = formatAnswerItems(questionType, questionDataJson, answerJson);
+        TestQuestionType type = TestQuestionType.fromValue(questionType);
+        if (type == TestQuestionType.IMAGE_BASED) {
+            type = TestQuestionType.fromValue(requiredString(
+                    parseObject(questionDataJson, "Question data"), "responseType"));
+        }
+        return String.join(type == TestQuestionType.SINGLE_MCQ
+                || type == TestQuestionType.MULTI_MCQ ? ", " : "; ", items);
+    }
+
+    public static List<String> formatAnswerItems(String questionType, String questionDataJson,
+                                                 String answerJson) {
+        if (answerJson == null || answerJson.trim().isEmpty()) {
+            return Collections.singletonList("Not Attempted");
+        }
         TestQuestionType type = TestQuestionType.fromValue(questionType);
         JsonObject data = parseObject(questionDataJson, "Question data");
         JsonObject answer = parseObject(answerJson, "Answer");
@@ -229,34 +244,43 @@ public final class TestQuestionData {
             JsonElement idsElement = answer.has("selectedOptionIds")
                     ? answer.get("selectedOptionIds") : answer.get("correctOptionIds");
             if (idsElement == null || !idsElement.isJsonArray()) {
-                return "Not Attempted";
+                return Collections.singletonList("Not Attempted");
             }
             List<String> labels = new ArrayList<>();
             for (JsonElement id : idsElement.getAsJsonArray()) {
                 String optionDisplay = findOptionDisplay(data, id.getAsString());
                 labels.add(optionDisplay == null ? "Unavailable option" : optionDisplay);
             }
-            return String.join(", ", labels);
+            return answerItemsOrNotAttempted(labels);
         }
         if (type == TestQuestionType.YES_NO) {
             if (answer.has("answers")) {
-                return formatStatementAnswers(data, answer.getAsJsonObject("answers"));
+                return answerItemsOrNotAttempted(formatStatementAnswerItems(
+                        data, answer.getAsJsonObject("answers")));
             }
-            return displayStatementChoice(requiredString(answer, "answer"));
+            return Collections.singletonList(displayStatementChoice(
+                    requiredString(answer, "answer")));
         }
         if (type == TestQuestionType.TRUE_FALSE) {
-            return formatStatementAnswers(data, answer.getAsJsonObject("answers"));
+            return answerItemsOrNotAttempted(formatStatementAnswerItems(
+                    data, answer.getAsJsonObject("answers")));
         }
         if (type == TestQuestionType.MATCH) {
             JsonObject matches = answer.getAsJsonObject("matches");
             List<String> pairs = new ArrayList<>();
-            for (Map.Entry<String, JsonElement> entry : matches.entrySet()) {
-                String left = itemText(data.get("leftItems"), entry.getKey());
-                String right = itemText(data.get("rightItems"), entry.getValue().getAsString());
+            JsonArray leftItems = data.getAsJsonArray("leftItems");
+            for (JsonElement element : leftItems) {
+                JsonObject item = element.getAsJsonObject();
+                String leftId = stringValue(item.get("id"));
+                String left = stringValue(item.get("text"));
+                JsonElement selected = matches.get(leftId);
+                String right = selected == null || selected.isJsonNull()
+                        ? "Not answered"
+                        : itemText(data.get("rightItems"), selected.getAsString());
                 pairs.add((left == null ? "Item" : left) + " -> "
                         + (right == null ? "Match" : right));
             }
-            return String.join("; ", pairs);
+            return answerItemsOrNotAttempted(pairs);
         }
         if (type == TestQuestionType.DROPDOWN) {
             JsonObject selections = answer.getAsJsonObject("selections");
@@ -266,10 +290,9 @@ public final class TestQuestionData {
                 JsonObject blank = element.getAsJsonObject();
                 String id = stringValue(blank.get("id"));
                 JsonElement selected = selections.get(id);
-                if (selected == null || selected.isJsonNull()) {
-                    continue;
-                }
-                String text = choiceText(blank.get("choices"), selected.getAsString());
+                String text = selected == null || selected.isJsonNull()
+                        ? "Not answered"
+                        : choiceText(blank.get("choices"), selected.getAsString());
                 String prompt = stringValue(blank.get("prompt"));
                 if (prompt == null) {
                     prompt = stringValue(blank.get("text"));
@@ -279,20 +302,50 @@ public final class TestQuestionData {
                 }
                 answers.add(prompt + ": " + (text == null ? "Unavailable option" : text));
             }
-            return String.join("; ", answers);
+            return answerItemsOrNotAttempted(answers);
         }
         if (type == TestQuestionType.SENTENCE_COMPLETION) {
             JsonObject answers = answer.has("answers")
                     ? answer.getAsJsonObject("answers") : firstAcceptedAnswers(answer);
             List<String> entries = new ArrayList<>();
-            for (Map.Entry<String, JsonElement> entry : answers.entrySet()) {
-                String prompt = itemText(data.get("blanks"), entry.getKey());
+            JsonArray blanks = data.getAsJsonArray("blanks");
+            for (JsonElement element : blanks) {
+                JsonObject blank = element.getAsJsonObject();
+                String id = stringValue(blank.get("id"));
+                String prompt = stringValue(blank.get("prompt"));
+                if (prompt == null) {
+                    prompt = stringValue(blank.get("text"));
+                }
+                JsonElement value = answers.get(id);
                 entries.add((prompt == null ? "Blank" : prompt) + ": "
-                        + entry.getValue().getAsString());
+                        + (value == null || value.isJsonNull()
+                                ? "Not answered" : value.getAsString()));
             }
-            return String.join("; ", entries);
+            return answerItemsOrNotAttempted(entries);
         }
-        return "Not Attempted";
+        return Collections.singletonList("Not Attempted");
+    }
+
+    private static List<String> answerItemsOrNotAttempted(List<String> items) {
+        return items.isEmpty() ? Collections.singletonList("Not Attempted") : items;
+    }
+
+    private static List<String> formatStatementAnswerItems(JsonObject data, JsonObject answers) {
+        List<String> entries = new ArrayList<>();
+        JsonArray statements = data.getAsJsonArray("statements");
+        if (statements != null) {
+            for (int i = 0; i < statements.size(); i++) {
+                JsonObject statement = statements.get(i).getAsJsonObject();
+                String id = stringValue(statement.get("id"));
+                JsonElement answer = answers.get(id);
+                String text = stringValue(statement.get("text"));
+                entries.add((text == null ? "Statement " + (i + 1) : text)
+                        + ": " + (answer == null || answer.isJsonNull()
+                                ? "Not answered"
+                                : displayStatementChoice(answer.getAsString())));
+            }
+        }
+        return entries;
     }
 
     private static JsonObject firstAcceptedAnswers(JsonObject answerKey) {
@@ -380,24 +433,6 @@ public final class TestQuestionData {
                 .divide(BigDecimal.valueOf(denominator), 8, RoundingMode.HALF_UP);
     }
 
-    private static String formatStatementAnswers(JsonObject data, JsonObject answers) {
-        List<String> entries = new ArrayList<>();
-        JsonArray statements = data.getAsJsonArray("statements");
-        if (statements != null) {
-            for (int i = 0; i < statements.size(); i++) {
-                JsonObject statement = statements.get(i).getAsJsonObject();
-                String id = stringValue(statement.get("id"));
-                JsonElement answer = answers.get(id);
-                if (answer != null) {
-                    String text = stringValue(statement.get("text"));
-                    entries.add((text == null ? "Statement " + (i + 1) : text)
-                            + ": " + displayStatementChoice(answer.getAsString()));
-                }
-            }
-        }
-        return String.join("; ", entries);
-    }
-
     private static String displayStatementChoice(String answer) {
         switch (answer.toUpperCase(Locale.ROOT)) {
             case "YES":
@@ -480,10 +515,9 @@ public final class TestQuestionData {
         if (options == null) {
             return;
         }
-        if ((!multiple && (options.size() < 4 || options.size() > 5))
-                || (multiple && (options.size() < 2 || options.size() > 10))) {
+        if (options.size() < 2 || options.size() > 10) {
             errors.add(multiple ? "Multiple-answer MCQs must contain between two and ten options."
-                    : "Single-answer MCQs must contain four or five options.");
+                    : "Single-answer MCQs must contain between two and ten options.");
         }
         Set<String> optionIds = new HashSet<>();
         for (JsonElement element : options) {

@@ -17,6 +17,8 @@ public class TestAttemptQuestion {
     private BigDecimal earnedMarks;
     private String answerDisplay;
     private String correctAnswerDisplay;
+    private List<String> answerDisplayItems = new ArrayList<>();
+    private List<String> correctAnswerDisplayItems = new ArrayList<>();
     private List<TestMediaAsset> media = new ArrayList<>();
 
     public long getAttemptQuestionId() {
@@ -114,6 +116,24 @@ public class TestAttemptQuestion {
 
     public void setCorrectAnswerDisplay(String correctAnswerDisplay) {
         this.correctAnswerDisplay = correctAnswerDisplay;
+    }
+
+    public List<String> getAnswerDisplayItems() {
+        return answerDisplayItems;
+    }
+
+    public void setAnswerDisplayItems(List<String> answerDisplayItems) {
+        this.answerDisplayItems = answerDisplayItems == null
+                ? new ArrayList<String>() : answerDisplayItems;
+    }
+
+    public List<String> getCorrectAnswerDisplayItems() {
+        return correctAnswerDisplayItems;
+    }
+
+    public void setCorrectAnswerDisplayItems(List<String> correctAnswerDisplayItems) {
+        this.correctAnswerDisplayItems = correctAnswerDisplayItems == null
+                ? new ArrayList<String>() : correctAnswerDisplayItems;
     }
 
     public List<TestMediaAsset> getMedia() {

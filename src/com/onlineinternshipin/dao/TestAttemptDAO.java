@@ -255,6 +255,20 @@ public class TestAttemptDAO {
                 }
             }
         }
+        Map<Integer, Integer> attemptsBySeries = new HashMap<>();
+        for (TestAttempt attempt : result) {
+            attemptsBySeries.put(attempt.getTestSeriesId(),
+                    attemptsBySeries.getOrDefault(attempt.getTestSeriesId(), 0) + 1);
+        }
+        Map<Integer, Integer> seenBySeries = new HashMap<>();
+        for (TestAttempt attempt : result) {
+            int seriesId = attempt.getTestSeriesId();
+            int seen = seenBySeries.getOrDefault(seriesId, 0);
+            int total = attemptsBySeries.get(seriesId);
+            attempt.setAttemptNumber(total - seen);
+            attempt.setSeriesAttemptCount(total);
+            seenBySeries.put(seriesId, seen + 1);
+        }
         return result;
     }
 
@@ -306,9 +320,14 @@ public class TestAttemptDAO {
             try (ResultSet rows = statement.executeQuery()) {
                 while (rows.next()) {
                     TestAttemptQuestion question = mapAttemptQuestion(rows, true);
-                    question.setCorrectAnswerDisplay(TestQuestionData.formatAnswer(
+                    String answerKey = rows.getString("answer_key_snapshot");
+                    question.setCorrectAnswerDisplayItems(TestQuestionData.formatAnswerItems(
+                            question.getQuestionType(), question.getQuestionDataJson(), answerKey));
+                    question.setAnswerDisplayItems(TestQuestionData.formatAnswerItems(
                             question.getQuestionType(), question.getQuestionDataJson(),
-                            rows.getString("answer_key_snapshot")));
+                            question.getResponseJson()));
+                    question.setCorrectAnswerDisplay(TestQuestionData.formatAnswer(
+                            question.getQuestionType(), question.getQuestionDataJson(), answerKey));
                     question.setAnswerDisplay(TestQuestionData.formatAnswer(
                             question.getQuestionType(), question.getQuestionDataJson(),
                             question.getResponseJson()));

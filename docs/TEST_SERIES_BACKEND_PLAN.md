@@ -1,6 +1,6 @@
 # Online Test Series Management System — Backend Implementation Plan
 
-This document records the Test Series backend implementation and its remaining deployment validation. Questions are authored individually through the visual admin builder; document, spreadsheet, and bulk question imports are not supported. The additive V006 schema, Java models/DAOs/servlets, and typed-question JSP flows are present. A live MySQL migration and authenticated browser flow have not been verified.
+This document records the Test Series backend implementation and its remaining deployment validation. Questions can be authored with the visual admin builder or imported from an `.xlsx` workbook through the admin question-bank page. The additive V006 schema, Java models/DAOs/servlets, and typed-question JSP flows are present. A live MySQL migration and authenticated browser flow have not been verified.
 
 ---
 
@@ -13,6 +13,8 @@ The JSPs are controller-backed views. Requests use the explicit servlet mappings
 | `/test-series`, `/tests` | `WebContent/views/test-series.jsp` | Student |
 | `/test-series?view=exam&attemptId=...&q=1` | `WebContent/views/test-runner.jsp` | Student |
 | `/test-series?view=result&attemptId=...` | `WebContent/views/test-result.jsp` | Student |
+| `/test-series?view=downloadPdf&attemptId=...` | PDF download | Student |
+| `/test-series?view=downloadHistoryPdf` | All-time attempt history PDF | Student |
 | `/admin/tests` | `WebContent/views/admin-tests.jsp` | Admin |
 | `/admin/test-reports` | `WebContent/views/admin-test-reports.jsp` | Admin |
 
@@ -32,7 +34,7 @@ Stores series metadata, configurable passing percentage, publication state, and 
 
 `test_questions` stores `test_series_id`, `question_type`, `question_text`, a JSON `question_data` presentation payload, points, and active state. Supported `question_type` values are `SINGLE_MCQ`, `MULTI_MCQ`, `YES_NO`, `TRUE_FALSE`, `MATCH`, `DROPDOWN`, `SENTENCE_COMPLETION`, and `IMAGE_BASED`. JSON carries each question's display structure:
 
-- Single-answer MCQ: four required options and one optional fifth option with stable IDs; the key selects one.
+- Single-answer MCQ: two to ten options with stable IDs; the key selects one.
 - Multiple-answer MCQ: two to ten options with stable IDs; responses and keys contain option-ID sets.
 - Yes/No and True/False: at least two statements with stable IDs and an individual answer for each statement.
 - Match: left/right item lists; responses and keys map each left ID to a right ID.
@@ -125,7 +127,11 @@ Use `DBConnection.getConnection()` and parameterized `PreparedStatement` queries
   - Sets the fixed `deadlineAt`, server-derived remaining time, student-safe question snapshots, `currentQ`, counts, and `csrfToken` -> forwards to `/views/test-runner.jsp`. Never set an answer key on the request.
 - **`GET /test-series?view=result&attemptId=<id>` (Result Screen):**
   - Verifies attempt belongs to logged-in student and is finalized.
-  - Sets `student` (`UserDAO.getUserById`), `attempt`, `reviewAnswers` -> forwards to `/views/test-result.jsp`.
+  - Sets the attempt, current student profile, and its chronological attempt number -> forwards to `/views/test-result.jsp`. The result page shows summary status and percentage without answer review.
+- **`GET /test-series?view=downloadPdf&attemptId=<id>` (Score Report):**
+  - Uses the attempt ID as the unique Test ID, verifies ownership and finalized status, then streams a formatted, no-cache PDF with student identity, test series, attempt number, completion date, percentage, and PASS/FAIL status. It does not contain answer review. The report link is available from the result screen and submitted-attempt history.
+- **`GET /test-series?view=downloadHistoryPdf` (All-time History Report):**
+  - Exports the logged-in student's complete submitted-attempt history with student profile, total/pass/fail counts, per-series attempt number, test ID, completion date, percentage, and result. Long histories paginate; no answer review is included.
 - **`POST /test-series`:**
   - `action=start` (`testSeriesId`): calls `startAttempt`, redirects to `?view=exam&attemptId=<id>&q=1` (on error, stores flash message and redirects back to `/test-series`).
   - `action=saveAnswer` / `action=resetAnswer`: validates and saves the type-specific response + review flag through the deadline-checked DAO; for `XMLHttpRequest` returns status/counts and server-derived remaining time, never an answer key.
@@ -153,10 +159,18 @@ The implementation uses explicit servlet mappings (no duplicate `@WebServlet` an
 
 ## 7. Manual Question Authoring
 
-1. Admins use visual controls for each supported question type; no raw JSON editor or bulk import route is exposed.
+1. Admins can use visual controls for individual questions; no raw JSON editor is exposed.
 2. The server builds and validates the display payload and separate answer key from the submitted component fields. Store answer keys only in `test_question_answer_keys`; never serialize them into student-facing responses.
 3. Store image assets outside the public web root as immutable managed files. Configure the root with the `testMediaStorageRoot` context parameter, the `onlineinternship.testMediaRoot` system property, or `ONLINEINTERNSHIP_TEST_MEDIA_ROOT`; the default is under the service account's home directory. Media is delivered only through the authenticated `/test-media` servlet. Retain the asset while any attempt snapshot references it.
 4. Verify each series has at least **40 active valid questions** before allowing an exam to start. The five seeded series are unpublished until that condition is met.
+
+## 7.1 Excel Question Import
+
+1. From `/admin/tests`, select an `.xlsx` workbook and a certification. Uploads are limited to 10 MB and are protected by the existing admin and CSRF checks.
+2. The importer reads the named question worksheets, validates headers and rows, groups Yes/No, True/False, Matching, Dropdown, and Sentence Completion records by `Question_ID`, and saves valid questions through a single JDBC transaction.
+3. Multiple correct MCQ answers are preserved in the answer-key JSON. Rows in `Review_Required` are skipped and displayed with their review reason. The result panel shows detected, imported, failed, skipped, and review counts with per-record details.
+4. Image questions must contain an image embedded in the workbook and anchored to the question row (or match its package filename). Embedded image bytes are stored through the existing managed-media service, outside the public web root. Unsupported response shapes or invalid image references are reported and not inserted.
+5. To verify extraction without a database, compile the Java project and run `com.onlineinternshipin.test.TestSeriesQuestionDataTest`; the test covers grouped records, multiple correct answers, embedded images, and review-sheet skipping. A live admin upload and database transaction still require an authenticated deployment and MySQL with V006 applied.
 
 ---
 

@@ -293,7 +293,7 @@
             <div class="exam-header">
                 <div class="exam-title-group">
                     <h1><c:out value="${attempt.testSeriesTitle}"/></h1>
-                    <p><c:out value="${attempt.totalQuestions}"/>-question randomized examination (1 minute per question) &middot; Passing Score: <c:out value="${attempt.passingPercentage}"/>%</p>
+                    <p>Test ID: <c:out value="${attempt.attemptId}"/> &middot; <c:out value="${attempt.totalQuestions}"/>-question randomized examination (1 minute per question) &middot; Passing Score: <c:out value="${attempt.passingPercentage}"/>%</p>
                 </div>
                 <div class="exam-status-pills">
                     <span class="stat-pill answered" id="attemptedPill">Attempted: <c:out value="${attemptedCount}"/> / <c:out value="${attempt.totalQuestions}"/></span>

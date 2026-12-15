@@ -12,6 +12,9 @@ public class TestAttempt {
     private String studentName;
     private String studentEmail;
     private String collegeName;
+    private String studentBranch;
+    private int attemptNumber;
+    private int seriesAttemptCount;
     private String status;
     private int totalQuestions;
     private int questionsAttempted;
@@ -90,6 +93,30 @@ public class TestAttempt {
 
     public void setCollegeName(String collegeName) {
         this.collegeName = collegeName;
+    }
+
+    public String getStudentBranch() {
+        return studentBranch;
+    }
+
+    public void setStudentBranch(String studentBranch) {
+        this.studentBranch = studentBranch;
+    }
+
+    public int getAttemptNumber() {
+        return attemptNumber;
+    }
+
+    public void setAttemptNumber(int attemptNumber) {
+        this.attemptNumber = attemptNumber;
+    }
+
+    public int getSeriesAttemptCount() {
+        return seriesAttemptCount;
+    }
+
+    public void setSeriesAttemptCount(int seriesAttemptCount) {
+        this.seriesAttemptCount = seriesAttemptCount;
     }
 
     public String getStatus() {

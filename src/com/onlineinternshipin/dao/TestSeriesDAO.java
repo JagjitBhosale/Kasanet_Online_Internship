@@ -359,6 +359,44 @@ public class TestSeriesDAO {
         }
     }
 
+    public void saveQuestionBatch(int seriesId, List<TestQuestion> questions,
+                                  List<List<StoredTestMedia>> mediaByQuestion) throws SQLException {
+        if (seriesId <= 0 || questions == null || mediaByQuestion == null
+                || questions.size() != mediaByQuestion.size()) {
+            throw new IllegalArgumentException("Question import data is invalid.");
+        }
+        if (questions.isEmpty()) {
+            return;
+        }
+        try (Connection connection = DBConnection.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                lockSeriesRow(connection, seriesId);
+                for (int i = 0; i < questions.size(); i++) {
+                    TestQuestion question = questions.get(i);
+                    if (question == null || question.getQuestionId() > 0) {
+                        throw new IllegalArgumentException("Imported questions must be new records.");
+                    }
+                    List<StoredTestMedia> additions = mediaByQuestion.get(i) == null
+                            ? Collections.<StoredTestMedia>emptyList() : mediaByQuestion.get(i);
+                    question.setTestSeriesId(seriesId);
+                    TestQuestionData.validateOrThrow(question.getQuestionType(), question.getQuestionText(),
+                            question.getQuestionDataJson(), question.getAnswerKeyJson(), additions.size());
+                    int questionId = upsertQuestion(connection, question);
+                    int mediaOrder = nextMediaOrder(connection, questionId);
+                    for (StoredTestMedia media : additions) {
+                        long mediaId = insertMediaAsset(connection, media);
+                        addQuestionMedia(connection, questionId, mediaId, mediaOrder++);
+                    }
+                }
+                connection.commit();
+            } catch (SQLException | RuntimeException ex) {
+                rollback(connection, ex);
+                throw ex;
+            }
+        }
+    }
+
     public void deleteQuestion(int seriesId, int questionId) throws SQLException {
         deleteQuestionBySeries(seriesId, questionId);
     }

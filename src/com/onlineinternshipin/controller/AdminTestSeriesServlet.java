@@ -5,6 +5,7 @@ import com.onlineinternshipin.model.StoredTestMedia;
 import com.onlineinternshipin.model.TestQuestion;
 import com.onlineinternshipin.model.TestSeries;
 import com.onlineinternshipin.service.TestMediaStorageService;
+import com.onlineinternshipin.service.ExcelQuestionImportService;
 import com.onlineinternshipin.utility.SessionUtil;
 import com.onlineinternshipin.utility.TestQuestionFormBuilder;
 
@@ -15,6 +16,7 @@ import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 import javax.servlet.http.Part;
 import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -32,6 +34,7 @@ public class AdminTestSeriesServlet extends HttpServlet {
 
     private final TestSeriesDAO seriesDAO = new TestSeriesDAO();
     private final TestMediaStorageService mediaStorage = new TestMediaStorageService();
+    private final ExcelQuestionImportService excelImporter = new ExcelQuestionImportService();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -81,6 +84,8 @@ public class AdminTestSeriesServlet extends HttpServlet {
                 successAndRedirect(request, response, "Test series deleted.", 0);
             } else if ("saveQuestion".equals(action)) {
                 saveQuestion(request, response, selectedSeriesId);
+            } else if ("importExcel".equals(action)) {
+                importExcel(request, response, selectedSeriesId);
             } else if ("deleteQuestion".equals(action)) {
                 seriesDAO.deleteQuestion(selectedSeriesId,
                         parsePositiveInt(request.getParameter("questionId"), -1));
@@ -162,6 +167,53 @@ public class AdminTestSeriesServlet extends HttpServlet {
         String message = "true".equalsIgnoreCase(request.getParameter("addAnother"))
                 ? "Question saved. You can add another question." : "Question saved.";
         successAndRedirect(request, response, message, seriesId);
+    }
+
+    private void importExcel(HttpServletRequest request, HttpServletResponse response, int seriesId)
+            throws ServletException, IOException, SQLException {
+        if (seriesId <= 0) {
+            throw new IllegalArgumentException("Select a certification before importing questions.");
+        }
+        Part workbookPart = request.getPart("excelWorkbook");
+        if (workbookPart == null || workbookPart.getSize() <= 0) {
+            throw new IllegalArgumentException("Select an .xlsx workbook to import.");
+        }
+        if (workbookPart.getSize() > ExcelQuestionImportService.MAX_WORKBOOK_BYTES) {
+            throw new IllegalArgumentException("Excel workbooks must be 10 MB or smaller.");
+        }
+        String fileName = workbookPart.getSubmittedFileName();
+        if (fileName == null || !fileName.toLowerCase(Locale.ROOT).endsWith(".xlsx")) {
+            throw new IllegalArgumentException("Upload an Excel .xlsx workbook.");
+        }
+
+        ExcelQuestionImportService.ImportResult result;
+        try (InputStream input = workbookPart.getInputStream()) {
+            result = excelImporter.importWorkbook(input, request.getServletContext());
+        } catch (IOException | RuntimeException ex) {
+            LOGGER.log(Level.WARNING, "Unable to read an uploaded question workbook.", ex);
+            flash(request.getSession(), ERROR_FLASH_KEY, "The Excel workbook could not be read.");
+            redirectToAdmin(response, request, seriesId);
+            return;
+        }
+
+        try {
+            if (!result.getQuestions().isEmpty()) {
+                seriesDAO.saveQuestionBatch(seriesId, result.getQuestions(), result.getMediaByQuestion());
+            }
+            result.markImported();
+        } catch (SQLException | RuntimeException ex) {
+            LOGGER.log(Level.SEVERE, "Excel question import transaction failed.", ex);
+            List<StoredTestMedia> stagedMedia = new ArrayList<>();
+            for (List<StoredTestMedia> media : result.getMediaByQuestion()) {
+                stagedMedia.addAll(media);
+            }
+            deleteUncommitted(stagedMedia, ex);
+            String reason = ex.getMessage() == null || ex.getMessage().trim().isEmpty()
+                    ? "The database transaction failed." : ex.getMessage();
+            result.markDatabaseFailure(reason);
+        }
+        request.setAttribute("excelImportReport", result);
+        renderAdmin(request, response);
     }
 
     private void renderAdmin(HttpServletRequest request, HttpServletResponse response)

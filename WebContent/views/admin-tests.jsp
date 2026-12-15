@@ -31,7 +31,7 @@
     5. action="toggleQuestion"  -> testSeriesId, questionId, active
     6. action="deleteQuestion"  -> testSeriesId, questionId
     7. action="resetQuestions"  -> testSeriesId (clears all questions for selected series)
-    8. Question authoring is manual only; bulk question import is not supported.
+    8. action="importExcel"      -> testSeriesId, excelWorkbook (.xlsx); displays a per-question import report.
 ================================================================================
 --%>
 <%
@@ -220,6 +220,35 @@
     <c:if test="${not empty loadError}">
         <div class="notice error"><c:out value="${loadError}"/></div>
     </c:if>
+    <c:if test="${not empty excelImportReport}">
+        <section class="panel" aria-live="polite">
+            <h2>Excel Import Results</h2>
+            <p class="muted">
+                Detected: <strong><c:out value="${excelImportReport.totalQuestionsDetected}"/></strong> |
+                Imported: <strong><c:out value="${excelImportReport.importedQuestions}"/></strong> |
+                Failed: <strong><c:out value="${excelImportReport.failedQuestions}"/></strong> |
+                Skipped: <strong><c:out value="${excelImportReport.skippedQuestions}"/></strong> |
+                Manual review: <strong><c:out value="${excelImportReport.manualReviewQuestions}"/></strong>
+            </p>
+            <c:if test="${not empty excelImportReport.details}">
+                <div class="table-wrap" style="margin-top:14px;">
+                    <table>
+                        <thead><tr><th>Question ID</th><th>Worksheet</th><th>Status</th><th>Details</th></tr></thead>
+                        <tbody>
+                            <c:forEach items="${excelImportReport.details}" var="item">
+                                <tr>
+                                    <td><c:out value="${empty item.questionId ? '-' : item.questionId}"/></td>
+                                    <td><c:out value="${item.sheet}"/></td>
+                                    <td><c:out value="${item.skipped ? 'Skipped / review required' : (item.failure ? 'Failed' : 'Notice')}"/></td>
+                                    <td><c:out value="${item.reason}"/></td>
+                                </tr>
+                            </c:forEach>
+                        </tbody>
+                    </table>
+                </div>
+            </c:if>
+        </section>
+    </c:if>
 
     <c:choose>
         <%-- LIVE BACKEND MODE --%>
@@ -370,6 +399,24 @@
                         </form>
                     </div>
                 </div>
+
+                <form method="post" action="${pageContext.request.contextPath}/admin/tests"
+                      enctype="multipart/form-data" style="margin-bottom:22px;padding:16px;border:1px solid #dbeafe;border-radius:9px;background:#f8fbff;">
+                    <input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}'/>">
+                    <input type="hidden" name="action" value="importExcel">
+                    <input type="hidden" name="testSeriesId" value="${selectedSeriesId}">
+                    <div class="form-grid">
+                        <div>
+                            <label for="excelWorkbook">Import questions from Excel (.xlsx)</label>
+                            <input type="file" id="excelWorkbook" name="excelWorkbook"
+                                   accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
+                            <p class="hint">Maximum 10 MB. Questions on Review_Required are reported but never imported.</p>
+                        </div>
+                        <div class="actions" style="align-self:end;">
+                            <button type="submit" class="btn btn-primary">Upload and Import</button>
+                        </div>
+                    </div>
+                </form>
 
                 <form id="questionForm" method="post" action="${pageContext.request.contextPath}/admin/tests"
                       enctype="multipart/form-data" onsubmit="return validateQuestionForm();">

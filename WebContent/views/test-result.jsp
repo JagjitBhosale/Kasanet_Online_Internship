@@ -9,13 +9,10 @@
   BACKEND INTEGRATION CONTRACT (TestSeriesServlet):
   Required Request Attributes:
     - student       : User (fullName)
-    - attempt       : TestAttempt (testSeriesTitle, testSeriesShortName, totalQuestions,
-                      questionsAttempted, questionsNotAttempted, correctAnswers,
-                      incorrectAnswers, totalMarks, maxMarks, passingPercentage,
-                      percentage, resultStatus ["PASS"/"FAIL"], passed [boolean], submittedAt)
-    - reviewAnswers : List<TestAttemptQuestion> (loaded for submitted attempts;
-                      fields: questionOrder, questionText, answerDisplay,
-                      correctAnswerDisplay, answered, correct, and media)
+    - attempt       : TestAttempt (studentName, studentBranch, collegeName,
+                      testSeriesTitle, attemptNumber, seriesAttemptCount,
+                      percentage, resultStatus ["PASS"/"FAIL"], submittedAt)
+    - reviewQuestions: List<TestAttemptQuestion> (submitted response and answer review)
 ================================================================================
 --%>
 <%
@@ -125,35 +122,86 @@
         .btn-primary:hover { background: #1e40af; }
         .btn-secondary { background: #ffffff; color: #1e3a8a; border: 1px solid #cbd5e1; }
         .btn-secondary:hover { background: #f1f5f9; }
+        .review-intro { color: #64748b; margin: -6px 0 16px; }
         .review-list { display: grid; gap: 14px; }
-        .review-item {
-            border: 1px solid #e2e8f0;
-            border-radius: 10px;
+        .review-card {
             padding: 18px;
-            background: #fcfdff;
+            border: 1px solid #dbe3ef;
+            border-left: 4px solid #94a3b8;
+            border-radius: 10px;
+            background: #ffffff;
         }
-        .review-item.correct { border-left: 4px solid #16a34a; }
-        .review-item.incorrect { border-left: 4px solid #dc2626; }
-        .review-item.skipped { border-left: 4px solid #94a3b8; }
-        .review-head {
+        .review-card.correct { border-left-color: #16a34a; }
+        .review-card.partial { border-left-color: #d97706; }
+        .review-card.incorrect { border-left-color: #dc2626; }
+        .review-heading {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 10px;
-            margin-bottom: 10px;
+            gap: 12px;
         }
-        .status-tag {
-            padding: 3px 10px;
+        .review-heading h3 { color: #172554; font-size: 1rem; }
+        .review-status {
+            flex: 0 0 auto;
+            padding: 4px 10px;
             border-radius: 999px;
             font-size: 0.78rem;
-            font-weight: 700;
+            font-weight: 750;
         }
-        .tag-correct { background: #dcfce7; color: #166534; }
-        .tag-incorrect { background: #fee2e2; color: #991b1b; }
-        .tag-skipped { background: #f1f5f9; color: #475569; }
-        .review-q-text { font-weight: 600; color: #1e293b; margin-bottom: 12px; white-space: pre-wrap; }
-        .review-answers { display: grid; gap: 6px; font-size: 0.92rem; color: #334155; }
-        .exam-question-image { display: block; max-width: 100%; max-height: 360px; object-fit: contain; margin: 0 0 14px; border: 1px solid #dbe2ec; border-radius: 8px; background: #fff; }
+        .status-correct { color: #166534; background: #dcfce7; }
+        .status-partial { color: #92400e; background: #fef3c7; }
+        .status-incorrect { color: #991b1b; background: #fee2e2; }
+        .status-unanswered { color: #475569; background: #e2e8f0; }
+        .review-question {
+            margin: 14px 0;
+            color: #1e293b;
+            font-weight: 600;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+        .review-images { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+        .review-images img {
+            max-width: min(100%, 420px);
+            max-height: 320px;
+            border: 1px solid #dbe3ef;
+            border-radius: 8px;
+            object-fit: contain;
+        }
+        .answer-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+            gap: 12px;
+        }
+        .answer-box {
+            min-width: 0;
+            padding: 12px 14px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            background: #f8fafc;
+        }
+        .answer-label {
+            display: block;
+            margin-bottom: 5px;
+            color: #64748b;
+            font-size: 0.76rem;
+            font-weight: 750;
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+        }
+        .answer-rows { margin: 0; padding: 0; list-style: none; }
+        .answer-row {
+            padding: 8px 0;
+            border-bottom: 1px solid #e2e8f0;
+            color: #0f172a;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+        .answer-row:first-child { padding-top: 2px; }
+        .answer-row:last-child { padding-bottom: 2px; border-bottom: 0; }
+        @media (max-width: 560px) {
+            .review-card { padding: 14px; }
+            .review-heading { align-items: flex-start; }
+        }
         .alert-preview {
             padding: 12px 15px; border-radius: 8px; margin-bottom: 18px;
             color: #1e40af; background: #eff6ff; border: 1px solid #bfdbfe; font-size: 0.9rem;
@@ -199,36 +247,32 @@
                     <h2>Examination Result Summary</h2>
                     <div class="summary-grid">
                         <div class="summary-item">
+                            <span class="summary-label">Test ID</span>
+                            <span class="summary-value"><c:out value="${attempt.attemptId}"/></span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="summary-label">Test Series ID</span>
+                            <span class="summary-value"><c:out value="${attempt.testSeriesId}"/></span>
+                        </div>
+                        <div class="summary-item">
                             <span class="summary-label">Student Name</span>
                             <span class="summary-value"><c:out value="${attempt.studentName}"/></span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="summary-label">Branch</span>
+                            <span class="summary-value"><c:out value="${empty attempt.studentBranch ? 'Not provided' : attempt.studentBranch}"/></span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="summary-label">College Name</span>
+                            <span class="summary-value"><c:out value="${empty attempt.collegeName ? 'Not provided' : attempt.collegeName}"/></span>
                         </div>
                         <div class="summary-item">
                             <span class="summary-label">Test Series</span>
                             <span class="summary-value"><c:out value="${attempt.testSeriesShortName}"/></span>
                         </div>
                         <div class="summary-item">
-                            <span class="summary-label">Total Questions</span>
-                            <span class="summary-value"><c:out value="${attempt.totalQuestions}"/></span>
-                        </div>
-                        <div class="summary-item">
-                            <span class="summary-label">Questions Attempted</span>
-                            <span class="summary-value"><c:out value="${attempt.questionsAttempted}"/></span>
-                        </div>
-                        <div class="summary-item">
-                            <span class="summary-label">Questions Not Attempted</span>
-                            <span class="summary-value"><c:out value="${attempt.questionsUnanswered}"/></span>
-                        </div>
-                        <div class="summary-item">
-                            <span class="summary-label">Correct Answers</span>
-                            <span class="summary-value" style="color:#15803d;"><c:out value="${attempt.correctAnswers}"/></span>
-                        </div>
-                        <div class="summary-item">
-                            <span class="summary-label">Incorrect Answers</span>
-                            <span class="summary-value" style="color:#dc2626;"><c:out value="${attempt.incorrectAnswers}"/></span>
-                        </div>
-                        <div class="summary-item">
-                            <span class="summary-label">Total Marks</span>
-                            <span class="summary-value"><c:out value="${attempt.totalMarks}"/> / <c:out value="${attempt.maxMarks}"/></span>
+                            <span class="summary-label">Attempt</span>
+                            <span class="summary-value"><c:out value="${attempt.attemptNumber}"/> of <c:out value="${attempt.seriesAttemptCount}"/></span>
                         </div>
                         <div class="summary-item">
                             <span class="summary-label">Percentage</span>
@@ -241,50 +285,99 @@
                     </div>
 
                     <div class="action-row">
+                        <a class="btn btn-primary" href="${pageContext.request.contextPath}/test-series?view=downloadPdf&amp;attemptId=${attempt.attemptId}">Download Score Report (PDF)</a>
                         <a class="btn btn-primary" href="${pageContext.request.contextPath}/test-series">Back to Test Series</a>
                         <a class="btn btn-secondary" href="${pageContext.request.contextPath}/home">Back to Home</a>
                     </div>
                 </section>
 
-                <section class="panel">
-                    <h2>Answer Review (<c:out value="${attempt.totalQuestions}"/> Questions)</h2>
-                    <div class="review-list">
-                        <c:forEach items="${reviewAnswers}" var="ans">
-                            <c:set var="itemState" value="${not ans.answered ? 'skipped' : (ans.correct ? 'correct' : 'incorrect')}"/>
-                            <article class="review-item ${itemState}">
-                                <div class="review-head">
-                                    <strong>Question <c:out value="${ans.questionOrder}"/></strong>
+                <section class="panel" aria-labelledby="answerReviewTitle">
+                    <h2 id="answerReviewTitle">Question Review</h2>
+                    <p class="review-intro">Review your answer and the correct answer for each question.</p>
+                    <c:choose>
+                        <c:when test="${not empty reviewQuestions}">
+                            <div class="review-list">
+                                <c:forEach items="${reviewQuestions}" var="reviewQuestion">
                                     <c:choose>
-                                        <c:when test="${not ans.answered}"><span class="status-tag tag-skipped">Not Attempted</span></c:when>
-                                        <c:when test="${ans.correct}"><span class="status-tag tag-correct">Correct</span></c:when>
-                                        <c:otherwise><span class="status-tag tag-incorrect">Incorrect</span></c:otherwise>
+                                        <c:when test="${not reviewQuestion.answered}">
+                                            <c:set var="reviewCardClass" value="unanswered"/>
+                                            <c:set var="reviewStatusClass" value="status-unanswered"/>
+                                            <c:set var="reviewStatusText" value="Not answered"/>
+                                        </c:when>
+                                        <c:when test="${reviewQuestion.correct}">
+                                            <c:set var="reviewCardClass" value="correct"/>
+                                            <c:set var="reviewStatusClass" value="status-correct"/>
+                                            <c:set var="reviewStatusText" value="Correct"/>
+                                        </c:when>
+                                        <c:when test="${reviewQuestion.earnedMarks gt 0}">
+                                            <c:set var="reviewCardClass" value="partial"/>
+                                            <c:set var="reviewStatusClass" value="status-partial"/>
+                                            <c:set var="reviewStatusText" value="Partially correct"/>
+                                        </c:when>
+                                        <c:otherwise>
+                                            <c:set var="reviewCardClass" value="incorrect"/>
+                                            <c:set var="reviewStatusClass" value="status-incorrect"/>
+                                            <c:set var="reviewStatusText" value="Incorrect"/>
+                                        </c:otherwise>
                                     </c:choose>
-                                </div>
-                                <p class="review-q-text"><c:out value="${ans.questionText}"/></p>
-                                <c:forEach items="${ans.media}" var="reviewMedia">
-                                    <img class="exam-question-image"
-                                         src="${pageContext.request.contextPath}/test-media?id=${reviewMedia.mediaAssetId}&amp;attemptId=${attempt.attemptId}"
-                                         alt="Image for question ${ans.questionOrder}">
+                                    <article class="review-card ${reviewCardClass}">
+                                        <div class="review-heading">
+                                            <h3>Question <c:out value="${reviewQuestion.questionOrder}"/></h3>
+                                            <span class="review-status ${reviewStatusClass}">
+                                                <c:out value="${reviewStatusText}"/>
+                                            </span>
+                                        </div>
+                                        <div class="review-question"><c:out value="${reviewQuestion.questionText}"/></div>
+                                        <c:if test="${not empty reviewQuestion.media}">
+                                            <div class="review-images">
+                                                <c:forEach items="${reviewQuestion.media}" var="reviewMedia">
+                                                    <img src="${pageContext.request.contextPath}/test-media?id=${reviewMedia.mediaAssetId}&amp;attemptId=${attempt.attemptId}"
+                                                         alt="Image for question ${reviewQuestion.questionOrder}">
+                                                </c:forEach>
+                                            </div>
+                                        </c:if>
+                                        <div class="answer-grid">
+                                            <div class="answer-box">
+                                                <span class="answer-label">Your answer</span>
+                                                <c:choose>
+                                                    <c:when test="${not empty reviewQuestion.answerDisplayItems}">
+                                                        <ul class="answer-rows">
+                                                            <c:forEach items="${reviewQuestion.answerDisplayItems}" var="answerItem">
+                                                                <li class="answer-row"><c:out value="${answerItem}"/></li>
+                                                            </c:forEach>
+                                                        </ul>
+                                                    </c:when>
+                                                    <c:otherwise>
+                                                        <div class="answer-row"><c:out value="${reviewQuestion.answerDisplay}"/></div>
+                                                    </c:otherwise>
+                                                </c:choose>
+                                            </div>
+                                            <div class="answer-box">
+                                                <span class="answer-label">Correct answer</span>
+                                                <c:choose>
+                                                    <c:when test="${not empty reviewQuestion.correctAnswerDisplayItems}">
+                                                        <ul class="answer-rows">
+                                                            <c:forEach items="${reviewQuestion.correctAnswerDisplayItems}" var="correctAnswerItem">
+                                                                <li class="answer-row"><c:out value="${correctAnswerItem}"/></li>
+                                                            </c:forEach>
+                                                        </ul>
+                                                    </c:when>
+                                                    <c:otherwise>
+                                                        <div class="answer-row"><c:out value="${reviewQuestion.correctAnswerDisplay}"/></div>
+                                                    </c:otherwise>
+                                                </c:choose>
+                                            </div>
+                                        </div>
+                                    </article>
                                 </c:forEach>
-                                <div class="review-answers">
-                                    <div>
-                                        <strong>Your Answer:</strong>
-                                        <c:choose>
-                                            <c:when test="${ans.answered}">
-                                                <c:out value="${ans.answerDisplay}"/>
-                                            </c:when>
-                                            <c:otherwise><span style="color:#64748b;">Not Attempted</span></c:otherwise>
-                                        </c:choose>
-                                    </div>
-                                    <div style="color:#166534;">
-                                        <strong>Correct Answer:</strong>
-                                        <c:out value="${ans.correctAnswerDisplay}"/>
-                                    </div>
-                                </div>
-                            </article>
-                        </c:forEach>
-                    </div>
+                            </div>
+                        </c:when>
+                        <c:otherwise>
+                            <p>No question-level answer details are available for this attempt.</p>
+                        </c:otherwise>
+                    </c:choose>
                 </section>
+
             </c:when>
 
             <%-- FRONTEND PREVIEW MODE --%>
@@ -314,30 +407,6 @@
                         <div class="summary-item">
                             <span class="summary-label">Test Series</span>
                             <span class="summary-value" id="resSeries"><c:out value="${previewSeries}"/></span>
-                        </div>
-                        <div class="summary-item">
-                            <span class="summary-label">Total Questions</span>
-                            <span class="summary-value" id="resTotal">40</span>
-                        </div>
-                        <div class="summary-item">
-                            <span class="summary-label">Questions Attempted</span>
-                            <span class="summary-value" id="resAttempted">40</span>
-                        </div>
-                        <div class="summary-item">
-                            <span class="summary-label">Questions Not Attempted</span>
-                            <span class="summary-value" id="resNotAttempted">0</span>
-                        </div>
-                        <div class="summary-item">
-                            <span class="summary-label">Correct Answers</span>
-                            <span class="summary-value" id="resCorrect" style="color:#15803d;">32</span>
-                        </div>
-                        <div class="summary-item">
-                            <span class="summary-label">Incorrect Answers</span>
-                            <span class="summary-value" id="resIncorrect" style="color:#dc2626;">8</span>
-                        </div>
-                        <div class="summary-item">
-                            <span class="summary-label">Total Marks</span>
-                            <span class="summary-value" id="resMarks">32 / 40</span>
                         </div>
                         <div class="summary-item">
                             <span class="summary-label">Percentage</span>
@@ -371,12 +440,6 @@
                             document.getElementById("previewBadgeSub").textContent = pct.toFixed(2) + "% (Pass: 70%)";
 
                             document.getElementById("resSeries").textContent = data.series;
-                            document.getElementById("resTotal").textContent = data.total;
-                            document.getElementById("resAttempted").textContent = data.attempted;
-                            document.getElementById("resNotAttempted").textContent = data.notAttempted;
-                            document.getElementById("resCorrect").textContent = data.correct;
-                            document.getElementById("resIncorrect").textContent = data.incorrect;
-                            document.getElementById("resMarks").textContent = data.correct + " / " + data.total;
                             document.getElementById("resPct").textContent = pct.toFixed(2) + "%";
                             var statusEl = document.getElementById("resStatus");
                             statusEl.textContent = status;

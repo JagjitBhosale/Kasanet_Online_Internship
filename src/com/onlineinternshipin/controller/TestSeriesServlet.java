@@ -3,12 +3,17 @@ package com.onlineinternshipin.controller;
 import com.google.gson.Gson;
 import com.onlineinternshipin.dao.TestAttemptDAO;
 import com.onlineinternshipin.dao.TestSeriesDAO;
+import com.onlineinternshipin.dao.UserDAO;
 import com.onlineinternshipin.model.TestAttempt;
 import com.onlineinternshipin.model.TestAttemptQuestion;
 import com.onlineinternshipin.model.TestAttemptSaveResult;
 import com.onlineinternshipin.model.TestSeries;
+import com.onlineinternshipin.model.User;
+import com.onlineinternshipin.service.TestAttemptHistoryPdfService;
+import com.onlineinternshipin.service.TestScoreReportPdfService;
 import com.onlineinternshipin.utility.SessionUtil;
 
+import javax.servlet.ServletOutputStream;
 import javax.servlet.ServletException;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
@@ -29,6 +34,10 @@ public class TestSeriesServlet extends HttpServlet {
 
     private final TestSeriesDAO seriesDAO = new TestSeriesDAO();
     private final TestAttemptDAO attemptDAO = new TestAttemptDAO();
+    private final UserDAO userDAO = new UserDAO();
+    private final TestAttemptHistoryPdfService attemptHistoryPdfService =
+            new TestAttemptHistoryPdfService();
+    private final TestScoreReportPdfService scoreReportPdfService = new TestScoreReportPdfService();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -42,6 +51,10 @@ public class TestSeriesServlet extends HttpServlet {
                 showExam(request, response);
             } else if ("result".equalsIgnoreCase(view)) {
                 showResult(request, response);
+            } else if ("downloadPdf".equalsIgnoreCase(view)) {
+                downloadScoreReport(request, response);
+            } else if ("downloadHistoryPdf".equalsIgnoreCase(view)) {
+                downloadHistoryReport(request, response);
             } else {
                 showCatalog(request, response);
             }
@@ -55,9 +68,19 @@ public class TestSeriesServlet extends HttpServlet {
             } else if ("result".equalsIgnoreCase(request.getParameter("view"))) {
                 response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
                         "The examination result could not be loaded.");
+            } else if ("downloadPdf".equalsIgnoreCase(request.getParameter("view"))) {
+                response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
+                        "The score report could not be generated.");
+            } else if ("downloadHistoryPdf".equalsIgnoreCase(request.getParameter("view"))) {
+                response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
+                        "The examination history report could not be generated.");
             } else {
                 request.setAttribute("loadError", "Test Series data could not be loaded. Please try again later.");
                 request.setAttribute("seriesList", java.util.Collections.emptyList());
+                request.setAttribute("attemptHistory", java.util.Collections.emptyList());
+                request.setAttribute("totalCompletedAttempts", 0);
+                request.setAttribute("passedAttemptCount", 0);
+                request.setAttribute("failedAttemptCount", 0);
                 request.setAttribute("csrfToken", SessionUtil.getOrCreateCsrfToken(request));
                 request.getRequestDispatcher("/views/test-series.jsp").forward(request, response);
             }
@@ -139,9 +162,20 @@ public class TestSeriesServlet extends HttpServlet {
             throws SQLException, ServletException, IOException {
         int studentId = SessionUtil.getUserId(request);
         List<TestSeries> seriesList = seriesDAO.getPublishedTestSeries();
+        List<TestAttempt> attemptHistory = attemptDAO.getAttemptHistory(studentId);
+        int passedAttemptCount = 0;
+        for (TestAttempt attempt : attemptHistory) {
+            if (attempt.isPassed()) {
+                passedAttemptCount++;
+            }
+        }
         request.setAttribute("seriesList", seriesList);
         request.setAttribute("inProgressMap", attemptDAO.getInProgressBySeries(studentId));
-        request.setAttribute("attemptHistory", attemptDAO.getAttemptHistory(studentId));
+        request.setAttribute("attemptHistory", attemptHistory);
+        request.setAttribute("studentProfile", getStudentProfile(request, studentId));
+        request.setAttribute("totalCompletedAttempts", attemptHistory.size());
+        request.setAttribute("passedAttemptCount", passedAttemptCount);
+        request.setAttribute("failedAttemptCount", attemptHistory.size() - passedAttemptCount);
         request.setAttribute("csrfToken", SessionUtil.getOrCreateCsrfToken(request));
         HttpSession session = request.getSession(false);
         if (session != null) {
@@ -224,10 +258,86 @@ public class TestSeriesServlet extends HttpServlet {
             response.sendRedirect(examUrl(request, attemptId, 1));
             return;
         }
-        request.setAttribute("attempt", attempt);
-        request.setAttribute("reviewAnswers",
+        applyAttemptHistoryDetails(attempt, studentId);
+        applyStudentProfile(attempt, getStudentProfile(request, studentId));
+        request.setAttribute("reviewQuestions",
                 attemptDAO.getSubmittedAttemptAnswersForReview(attemptId, studentId));
+        request.setAttribute("attempt", attempt);
         request.getRequestDispatcher("/views/test-result.jsp").forward(request, response);
+    }
+
+    private void downloadScoreReport(HttpServletRequest request, HttpServletResponse response)
+            throws SQLException, IOException {
+        int studentId = SessionUtil.getUserId(request);
+        long attemptId = parsePositiveLong(request.getParameter("attemptId"));
+        TestAttempt attempt = attemptDAO.getAttempt(studentId, attemptId);
+        if (attempt == null) {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND, "Examination attempt was not found.");
+            return;
+        }
+        if (!attempt.isSubmitted()) {
+            response.sendError(HttpServletResponse.SC_CONFLICT,
+                    "A score report is available after the examination is completed.");
+            return;
+        }
+        applyAttemptHistoryDetails(attempt, studentId);
+        applyStudentProfile(attempt, getStudentProfile(request, studentId));
+        byte[] report = scoreReportPdfService.generate(attempt, getServletContext());
+        response.setContentType("application/pdf");
+        response.setHeader("Content-Disposition", "attachment; filename=\"assessment-test-"
+                + attempt.getAttemptId() + "-report.pdf\"");
+        response.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+        response.setContentLength(report.length);
+        ServletOutputStream output = response.getOutputStream();
+        output.write(report);
+        output.flush();
+    }
+
+    private void downloadHistoryReport(HttpServletRequest request, HttpServletResponse response)
+            throws SQLException, IOException {
+        int studentId = SessionUtil.getUserId(request);
+        User profile = getStudentProfile(request, studentId);
+        List<TestAttempt> attemptHistory = attemptDAO.getAttemptHistory(studentId);
+        byte[] report = attemptHistoryPdfService.generate(profile, attemptHistory, getServletContext());
+        response.setContentType("application/pdf");
+        response.setHeader("Content-Disposition",
+                "attachment; filename=\"assessment-history-report.pdf\"");
+        response.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+        response.setContentLength(report.length);
+        ServletOutputStream output = response.getOutputStream();
+        output.write(report);
+        output.flush();
+    }
+
+    private void applyAttemptHistoryDetails(TestAttempt attempt, int studentId) throws SQLException {
+        for (TestAttempt submittedAttempt : attemptDAO.getAttemptHistory(studentId)) {
+            if (submittedAttempt.getAttemptId() == attempt.getAttemptId()) {
+                attempt.setAttemptNumber(submittedAttempt.getAttemptNumber());
+                attempt.setSeriesAttemptCount(submittedAttempt.getSeriesAttemptCount());
+                return;
+            }
+        }
+        throw new SQLException("The completed assessment is missing from the student's attempt history.");
+    }
+
+    private User getStudentProfile(HttpServletRequest request, int studentId) {
+        User profile = userDAO.getUserById(studentId);
+        if (profile != null) {
+            return profile;
+        }
+        HttpSession session = request.getSession(false);
+        Object sessionProfile = session == null ? null : session.getAttribute("user");
+        return sessionProfile instanceof User ? (User) sessionProfile : null;
+    }
+
+    private void applyStudentProfile(TestAttempt attempt, User profile) {
+        if (profile == null) {
+            return;
+        }
+        attempt.setStudentBranch(profile.getBranch());
+        if (attempt.getCollegeName() == null || attempt.getCollegeName().trim().isEmpty()) {
+            attempt.setCollegeName(profile.getCollegeName());
+        }
     }
 
     private void saveAnswer(HttpServletRequest request, HttpServletResponse response,

@@ -15,9 +15,10 @@
     - inProgressMap  : Map<Integer, TestAttempt> (key: testSeriesId -> active attemptId)
     - attemptHistory : List<TestAttempt> (submitted attempts for logged-in student)
                        Fields: attemptId, testSeriesShortName, testSeriesTitle,
-                               submittedAt, questionsAttempted, totalQuestions,
-                               correctAnswers, incorrectAnswers, percentage,
+                               attemptNumber, seriesAttemptCount, submittedAt, percentage,
                                resultStatus ("PASS"/"FAIL"), passed (boolean)
+    - studentProfile : User (fullName, branch, collegeName)
+    - totalCompletedAttempts, passedAttemptCount, failedAttemptCount : all-time totals
     - csrfToken      : String (from SessionUtil.getOrCreateCsrfToken(request))
   Optional Attributes:
     - errorMessage   : String (flash error, for example when fewer than the configured number of questions are available)
@@ -28,6 +29,7 @@
       Params: csrfToken, action="start", testSeriesId
     - View Result: GET /test-series?view=result&attemptId=<id>
     - Resume Exam: GET /test-series?view=exam&attemptId=<id>&q=1
+    - Download Full History: GET /test-series?view=downloadHistoryPdf
 ================================================================================
 --%>
 <%
@@ -193,8 +195,72 @@
             padding: 22px;
             box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
         }
+        .history-heading-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .btn-history-report {
+            display: inline-flex;
+            align-items: center;
+            min-height: 38px;
+            padding: 8px 13px;
+            border-radius: 7px;
+            background: #1d4ed8;
+            color: #ffffff;
+            font-size: 0.84rem;
+            font-weight: 700;
+            text-decoration: none;
+        }
+        .btn-history-report:hover { background: #1e40af; }
+        .student-details {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+            gap: 10px;
+            margin: 14px 0 18px;
+        }
+        .student-detail {
+            padding: 12px 14px;
+            border: 1px solid #e2e8f0;
+            border-radius: 9px;
+            background: #f8fafc;
+        }
+        .student-detail-label {
+            display: block;
+            color: #64748b;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+        .student-detail-value {
+            display: block;
+            margin-top: 3px;
+            color: #0f172a;
+            font-weight: 700;
+            overflow-wrap: anywhere;
+        }
+        .history-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 10px;
+            margin: 4px 0 16px;
+        }
+        .history-stat {
+            padding: 11px 14px;
+            border-radius: 9px;
+            background: #eff6ff;
+            color: #1e3a8a;
+            font-size: 0.82rem;
+        }
+        .history-stat strong {
+            display: block;
+            font-size: 1.15rem;
+        }
         .table-wrap { overflow-x: auto; margin-top: 12px; }
-        table { width: 100%; border-collapse: collapse; min-width: 720px; }
+        table { width: 100%; border-collapse: collapse; min-width: 820px; }
         th, td {
             padding: 12px 10px;
             border-bottom: 1px solid #e2e8f0;
@@ -327,7 +393,47 @@
                 </c:choose>
 
                 <section class="history-card">
-                    <h2 class="section-heading" style="margin-top:0;">My Examination History</h2>
+                    <div class="history-heading-row">
+                        <h2 class="section-heading" style="margin-top:0;">My Examination History</h2>
+                        <a class="btn-history-report"
+                           href="${pageContext.request.contextPath}/test-series?view=downloadHistoryPdf">
+                            Download All-Time History PDF
+                        </a>
+                    </div>
+                    <div class="student-details">
+                        <div class="student-detail">
+                            <span class="student-detail-label">Student Name</span>
+                            <span class="student-detail-value">
+                                <c:choose>
+                                    <c:when test="${not empty studentProfile.fullName}"><c:out value="${studentProfile.fullName}"/></c:when>
+                                    <c:otherwise>Not provided</c:otherwise>
+                                </c:choose>
+                            </span>
+                        </div>
+                        <div class="student-detail">
+                            <span class="student-detail-label">Branch</span>
+                            <span class="student-detail-value">
+                                <c:choose>
+                                    <c:when test="${not empty studentProfile.branch}"><c:out value="${studentProfile.branch}"/></c:when>
+                                    <c:otherwise>Not provided</c:otherwise>
+                                </c:choose>
+                            </span>
+                        </div>
+                        <div class="student-detail">
+                            <span class="student-detail-label">College Name</span>
+                            <span class="student-detail-value">
+                                <c:choose>
+                                    <c:when test="${not empty studentProfile.collegeName}"><c:out value="${studentProfile.collegeName}"/></c:when>
+                                    <c:otherwise>Not provided</c:otherwise>
+                                </c:choose>
+                            </span>
+                        </div>
+                    </div>
+                    <div class="history-stats" aria-label="All-time examination summary">
+                        <div class="history-stat">Completed attempts<strong><c:out value="${totalCompletedAttempts}"/></strong></div>
+                        <div class="history-stat">Passed<strong><c:out value="${passedAttemptCount}"/></strong></div>
+                        <div class="history-stat">Failed<strong><c:out value="${failedAttemptCount}"/></strong></div>
+                    </div>
                     <c:choose>
                         <c:when test="${empty attemptHistory}">
                             <p class="empty-text">You have not submitted any test series attempts yet. Select any certification above to get started.</p>
@@ -338,10 +444,9 @@
                                     <thead>
                                         <tr>
                                             <th>Certification</th>
+                                            <th>Attempt</th>
+                                            <th>Test ID</th>
                                             <th>Date</th>
-                                            <th>Attempted</th>
-                                            <th>Correct</th>
-                                            <th>Incorrect</th>
                                             <th>Percentage</th>
                                             <th>Result</th>
                                             <th>Action</th>
@@ -354,14 +459,13 @@
                                                     <strong><c:out value="${att.testSeriesShortName}"/></strong><br>
                                                     <span style="color:#64748b;font-size:0.82rem;"><c:out value="${att.testSeriesTitle}"/></span>
                                                 </td>
+                                                <td><c:out value="${att.attemptNumber}"/> of <c:out value="${att.seriesAttemptCount}"/></td>
+                                                <td><c:out value="${att.attemptId}"/></td>
                                                 <td>
                                                     <fmt:timeZone value="Asia/Kolkata">
                                                         <fmt:formatDate value="${att.submittedAt}" pattern="dd MMM yyyy, hh:mm a"/> IST
                                                     </fmt:timeZone>
                                                 </td>
-                                                <td><c:out value="${att.questionsAttempted}"/> / <c:out value="${att.totalQuestions}"/></td>
-                                                <td><c:out value="${att.correctAnswers}"/></td>
-                                                <td><c:out value="${att.incorrectAnswers}"/></td>
                                                 <td><strong><fmt:formatNumber value="${att.percentage}" minFractionDigits="2" maxFractionDigits="2"/>%</strong></td>
                                                 <td>
                                                     <span class="${att.passed ? 'badge-pass' : 'badge-fail'}">
@@ -370,6 +474,8 @@
                                                 </td>
                                                 <td>
                                                     <a class="btn-link" href="${pageContext.request.contextPath}/test-series?view=result&amp;attemptId=${att.attemptId}">View Result</a>
+                                                    <br>
+                                                    <a class="btn-link" href="${pageContext.request.contextPath}/test-series?view=downloadPdf&amp;attemptId=${att.attemptId}">Download PDF</a>
                                                 </td>
                                             </tr>
                                         </c:forEach>
